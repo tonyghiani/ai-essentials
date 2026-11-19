@@ -58,6 +58,14 @@ launching its two-reviewer panel (Adversarial and Conventions), and consolidatin
 Take the Review Team Report from Step 2 and convert each finding into a
 comment ready to copy-paste onto the GitHub PR.
 
+Every comment keeps the `file:line` (or `file:start-end`) from its report
+entry. That location is what tells the user where to post it, so a comment
+without one is not finished: read the file at the checked-out head and find
+the line before writing it up. The line must be a line of the PR's new file
+that appears in the diff (`gh pr diff $PR_NUMBER --repo $OWNER/$REPO`). When
+the finding is about code the diff does not show, give the nearest changed
+line in the same file and say `(not in the diff, post on line N)`.
+
 #### Severity → conventional comment label mapping
 
 | Report severity | Conventional label              |
@@ -109,7 +117,7 @@ so the user can copy the raw markdown in one shot.
 Example:
 
 ````
-📄 **file/path.ts** (line 42) — [Adversarial, Conventions]
+📄 **file/path.ts:42** — [Adversarial, Conventions]
 
 ```markdown
 suggestion: I honestly think we can simplify this a bit.
@@ -124,7 +132,7 @@ const status = isActive
 ````
 
 Format rules for each comment:
-- A header line outside the block: `📄 **file**` (line N) — [Reviewers]
+- A header line outside the block, always with the line or range: `📄 **path/to/file.ts:42**` or `📄 **path/to/file.ts:15-20**`, then `— [Reviewers]`. Never a header with only the file.
 - A fenced block containing the full comment to copy:
   - Conventional comment label + subject (first line)
   - Discussion paragraph (optional, for context/reasoning)
