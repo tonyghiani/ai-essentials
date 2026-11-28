@@ -1,6 +1,6 @@
 ---
 name: ci-babysit
-description: One round of watching a draft PR the agent opened: read CI status, fix red checks on the agent's own branch, merge the base in when it conflicts, and handle review comments with the review-pr-comments flow. Built to run under /loop. Never merges, never marks ready. Use when the user says "babysit this PR", "watch CI", "fix the red build on my draft PR".
+description: "One round of watching a draft PR the agent opened: read CI status, fix red checks on the agent's own branch, merge the base in when it conflicts, and handle review comments with the review-pr-comments flow. Built to run under /loop. Never merges, never marks ready. Use when the user says \"babysit this PR\", \"watch CI\", \"fix the red build on my draft PR\"."
 effort: low
 ---
 

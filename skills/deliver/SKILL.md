@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Executes one well-specified task end to end on the current branch: implement, run the repo's verification contract, review with fresh context, fix, and leave a clean committed change. Use for a single task that already has acceptance criteria, when the tech-lead skill hands you a task, or when the user says "deliver this", "implement and verify this task".
+description: "Executes one well-specified task end to end on the current branch: implement, run the repo's verification contract, review with fresh context, fix, and leave a clean committed change. Use for a single task that already has acceptance criteria, when the tech-lead skill hands you a task, or when the user says \"deliver this\", \"implement and verify this task\"."
 effort: medium
 allowed-tools: Bash(git status *) Bash(ai-verify *) Bash(ai-work *)
 hooks:
