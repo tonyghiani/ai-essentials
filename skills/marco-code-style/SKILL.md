@@ -64,7 +64,7 @@ matter. Drilling props is preferred otherwise.
 - One hook per file. Filename is the hook name in `snake_case`: `use_time_range.ts`.
 - **`export function useX()`**, matching the component form.
 - **Derived state computed in render, never in an effect.** `const canManageOrders = orders?.manage === true`.
-- Effects are for external systems only: breadcrumbs, timefilter sync, debounce timers. Say why in a comment.
+- Effects are for external systems only: breadcrumbs, timefilter sync, debounce timers. Each lives in a named hook for that system (`use_timefilter_sync.ts`), so the name says why; where the project lints with `REACT_EFFECT_RULES`, under `hooks/effects/`.
 - `useLayoutEffect` for pre-paint redirects, **always with a comment naming the warning it avoids**.
 - `useMemo` justified by **referential stability**, and the comment says so: "without it every render
   produces new absolute values, which turns them into unstable effect/query dependencies."

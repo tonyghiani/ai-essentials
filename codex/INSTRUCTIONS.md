@@ -99,7 +99,7 @@ Report evidence, not assertions: the exact command and the tail of its output fo
 - **`??` over `||`** for defaults. `null` means explicitly absent; `undefined` means not provided.
 - **Explicit return types** on exported server functions, factories, route handlers, and hooks returning a wide or nullable object. Inference elsewhere.
 - **Factory function plus a documented contract `interface`** instead of a class. Classes only for typed errors, or where a framework requires one.
-- **Derived state in render**, never via `useEffect`. Effects are for external systems only; say why in a comment.
+- **Derived state in render**, never via `useEffect`. Effects are for external systems only, each in a named hook for that system (`useWindowSize`), not inline in a component.
 - **Declarative over imperative.** `.map`/`.filter` by default; an imperative loop is a performance escape hatch and says why in a comment.
 - **Always braces**, including single-line guard returns.
 - **Single destructured object param** past one argument, and always once an argument is optional.

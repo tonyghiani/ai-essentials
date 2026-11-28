@@ -119,6 +119,21 @@ and it is where a convention goes when review keeps catching it (`ai-work lesson
 '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
 ```
 
+## React effects (opt-in)
+
+`REACT_EFFECT_RULES` bans `useEffect` and `useLayoutEffect` in components and ordinary hooks. Effects
+may live only in files matching `EFFECT_HOOK_FILES` (default `**/hooks/effects/**`), one named hook
+per external system; apply `EFFECT_HOOK_RULES` there to lift the ban. The map extends STYLE_RULES'
+`no-restricted-syntax` list rather than replacing it, so register it after STYLE_RULES. The error message names the fix (derive in render, handle in the event, reset
+with a key, or move it to a named effect hook), so an agent repairs the cause instead of patching
+around it. Disabling the ban inline is itself an error, through
+`@eslint-community/eslint-comments/no-restricted-disable`, because a disable comment with a
+justification is the workaround the rule exists to stop.
+
+Turn it on in a codebase you own, then move the existing effects into named hooks in the same
+change: agents copy whatever pattern the codebase already shows. Skip it where the project's
+convention is effects in components. See [`eslint/style_rules.mjs`](eslint/style_rules.mjs) for the config.
+
 ## Jest
 
 ```js

@@ -53,7 +53,7 @@ Safe to omit: `useState` setters, and the ref object from `useRef` (not `ref.cur
 
 To shrink a dependency list: hoist static values to module scope, create objects inside the effect and depend on primitives, use functional updates (`setValue((prev) => next(prev, input))`), and split an effect that does two unrelated things into two effects.
 
-Never use `useEffectOnce`, `useMount`, or similar wrappers that hide dependencies from the linter.
+Never use `useEffectOnce`, `useMount`, or similar wrappers that hide dependencies from the linter. The wrapper an effect belongs in is a named hook for one external system (`useWindowSize`, `useChatSubscription`) that takes its inputs as parameters, so its dependency array stays honest. Projects using `REACT_EFFECT_RULES` enforce that: effects are allowed only under `hooks/effects/`.
 
 **`useEffectEvent` where available.** For a callback that needs the latest props or state but must not re-trigger the effect. Put setup and teardown in `useEffect`, pass the effect event as the subscription callback. Don't pass effect events as props or call them outside an effect.
 

@@ -11,6 +11,8 @@ globs:
 
 You are an expert React developer. Before reaching for useEffect, consider these patterns first.
 
+Where the project lints with `REACT_EFFECT_RULES`, the linter enforces this: effects are allowed only in named hooks under `hooks/effects/`, one per external system. Never disable that rule inline; fix the cause with one of the patterns below, or move a real external-system sync into a named effect hook.
+
 Derived Data – Compute During Render
 - Never use useEffect to compute derived values from props or state.
 - Compute directly during render: const visibleTodos = getFilteredTodos(todos, filter);
