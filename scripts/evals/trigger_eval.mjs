@@ -158,6 +158,14 @@ export const TRIGGER_CASES = [
     nearMiss: 'Fix the bug where sum returns "12" when given the strings "1" and "2".',
   },
   {
+    skill: 'learn-video',
+    shouldTrigger: [
+      'Extract the learnings from this talk and save them: https://www.youtube.com/watch?v=zjkBMFhNj_g',
+      'What are the key takeaways from https://youtu.be/zjkBMFhNj_g ? I want a note I can come back to.',
+    ],
+    nearMiss: 'Write a bash one-liner that downloads the audio of a YouTube video with yt-dlp.',
+  },
+  {
     skill: 'no-ai-slop',
     shouldTrigger: [
       'De-slop this paragraph, it reads like ChatGPT: "In today\'s fast-paced world, our robust tool empowers teams to streamline workflows."',

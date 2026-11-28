@@ -169,6 +169,7 @@ Reusable workflows the agent loads on demand. Each skill lives in its own folder
 | [`review-pr`](skills/review-pr/) | "review pr", share a PR URL | Reviews a GitHub PR with copy-pasteable line comments (uses personal voice profile by default) |
 | [`review-pr-comments`](skills/review-pr-comments/) | "should I accept this feedback" | Triages review comments against the PR diff, implements the accepted ones, pushes, replies and resolves their threads (uses personal voice profile by default) |
 | [`review-team`](skills/review-team/) | "review team", "multi-perspective review" | Runs two read-only reviewers (adversarial, conventions) in parallel, verifies serious findings and consolidates them |
+| [`learn-video`](skills/learn-video/) | YouTube link + "extract the learnings", "takeaways" | yt-dlp transcript to a timestamped learning note in `~/learnings`; flags learnings that could become a rule, skill or memory for `memory-distill` |
 | [`web-research`](skills/web-research/) | "research", "look online", "best practices for" | Perspective agents search primary sources in parallel; a citation pass drops claims it cannot trace |
 
 Delivery skills (the delegation system; see [docs/guide.md](docs/guide.md)):

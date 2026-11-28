@@ -30,6 +30,7 @@ Corrections are one source. Three more feed the same pass:
 
 - **Failed checks:** `ai-work logs failures`, written by the Stop-hook gate. Each line is `{ at, repo, session, check, excerpt }`. A check that fails the same way across sessions is a missing rule, not bad luck.
 - **Lessons from review comments:** `ai-work logs lessons`, the lessons log written when a reviewer's comment on the agent's own PR was accepted. Each line is `{ at, source, route, text, ref }`. The `route` is the recorder's proposed destination; check it against the table below rather than taking it as given. A single lesson is enough for a theme: a human reviewer already had to say it once.
+- **Learnings from videos and talks:** notes in `${AI_LEARNINGS_DIR:-$HOME/learnings}/`, written by the learn-video skill. Read the `Setup candidates` table of each note and take the rows with status `open`. Each row names a learning, a proposed route and a target; like a review lesson, check the route against the table below. These are outside knowledge, not corrections, so one candidate is enough for a theme, but only if it would change what the agent does in this user's work; a fact worth knowing stays in the note.
 - **Decisions the user overruled:** `ai-decisions list` shows precedents marked contradicted. Each is evidence that a habit stopped fitting.
 
 If a source is empty, skip it. `ai-work logs errors` lists hook crashes, which are worth a look too.
@@ -95,6 +96,7 @@ After distilling, archive the consumed lines so the next run starts clean:
 ```bash
 ai-work logs corrections --archive > /dev/null
 ai-work logs lessons --archive > /dev/null
+# Learning notes are not archived: set each consumed setup candidate's Status to promoted or rejected in its note.
 [ -f ~/.claude/memory-signal.jsonl ] && mv ~/.claude/memory-signal.jsonl ~/.claude/memory-signal.$(date +%Y%m%d).jsonl.bak
 ```
 
