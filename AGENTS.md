@@ -65,6 +65,7 @@ Paths inside a skill resolve relative to that skill's own directory.
 | Cited research on the web | [skills/web-research/SKILL.md](skills/web-research/SKILL.md) |
 | PR description | [skills/pr-description-template/SKILL.md](skills/pr-description-template/SKILL.md) |
 | GitHub issue draft | [skills/gh-issue-writer/SKILL.md](skills/gh-issue-writer/SKILL.md) |
+| Edit a draft or audit it for AI prose, keeping the writer's voice | [skills/no-ai-slop/SKILL.md](skills/no-ai-slop/SKILL.md) |
 | API / contract review | [skills/api-contract-review/SKILL.md](skills/api-contract-review/SKILL.md) |
 | React render perf | [skills/react-perf/SKILL.md](skills/react-perf/SKILL.md) |
 | Accessibility audit | [skills/a11y-audit/SKILL.md](skills/a11y-audit/SKILL.md) |

@@ -340,6 +340,7 @@ Every skill works in any of the three tools. Say the name or what you want.
 | A cleanup plan for a branch | `branch-refactor-planner` | Prioritised list; does not edit |
 | Write a PR description only | `pr-description-template` | Text only, never opens the PR |
 | Draft a GitHub issue | `gh-issue-writer` | Text only; never files it |
+| De-slop a draft, or check it for AI prose | `no-ai-slop` | Keeps the writer's voice; detect mode lists patterns without rewriting |
 | Is this dependency worth it | `dep-size` | Cost and a lighter alternative |
 | Accessibility check | `a11y-audit` | Keyboard and screen-reader blockers in changed UI |
 | Untranslated strings | `i18n-sweep` | Changed files only |

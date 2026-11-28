@@ -163,6 +163,7 @@ Reusable workflows the agent loads on demand. Each skill lives in its own folder
 | [`deep-research`](skills/deep-research/) | "become the expert", "deep dive into" | Reads docs + code, produces a structured architecture report |
 | [`gh-issue-writer`](skills/gh-issue-writer/) | "write a GitHub issue", "gh issue" | Drafts formatted issue Markdown (does not create the issue) |
 | [`grill-me`](skills/grill-me/) | "grill me", "stress-test this plan" | Interviews you on a design until decisions are settled |
+| [`no-ai-slop`](skills/no-ai-slop/) | "de-slop this", "does this sound like AI" | Edits a draft for AI-prose patterns while keeping the writer's voice, or audits it without rewriting; a scanner does the mechanical pass |
 | [`pr-description-template`](skills/pr-description-template/) | "write a PR description" | PR body text from a fixed template; never opens the PR |
 | [`resolve-merge-conflicts`](skills/resolve-merge-conflicts/) | "fix the conflicts", "merge main into this branch" | Merges the PR base, resolves conflicts by intent, verifies scoped checks, commits and pushes |
 | [`review-pr`](skills/review-pr/) | "review pr", share a PR URL | Reviews a GitHub PR with copy-pasteable line comments (uses personal voice profile by default) |

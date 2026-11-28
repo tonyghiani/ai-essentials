@@ -25,6 +25,7 @@
         "./skills/branch-refactor-planner",
         "./skills/pr-description-template",
         "./skills/gh-issue-writer",
+        "./skills/no-ai-slop",
         "./skills/resolve-merge-conflicts",
         "./skills/a11y-audit",
         "./skills/i18n-sweep",
