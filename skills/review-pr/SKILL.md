@@ -73,7 +73,8 @@ line in the same file and say `(not in the diff, post on line N)`.
 | Critical        | `issue (blocking):`             |
 | Important       | `suggestion:`                   |
 | Minor           | `nitpick (non-blocking):`       |
-| Praise (from Reviewer-Specific Notes or inline) | `praise:` |
+
+Never write `praise:` comments; the user does not post them.
 
 Use other labels when they fit better:
 - `question:` when the finding is uncertain
@@ -104,8 +105,6 @@ findings are few (≤ 2):
 Looked at this from <the perspectives that ran, e.g. correctness,
 readability, conventions> and found nothing blocking. LGTM.
 ```
-
-Optionally include 1-2 praise comments worth leaving on the PR.
 
 #### When there are findings
 
@@ -142,7 +141,7 @@ Format rules for each comment:
 #### End with a summary line
 
 ```
-**Summary**: X comments (Y blocking, Z suggestions, W nitpicks, V praise)
+**Summary**: X comments (Y blocking, Z suggestions, W nitpicks)
 ```
 
 ## Edge cases
