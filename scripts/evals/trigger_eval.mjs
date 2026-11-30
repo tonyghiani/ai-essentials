@@ -7,7 +7,7 @@
  * anywhere else.
  *
  *   node scripts/evals/trigger_eval.mjs --self-test
- *   node scripts/evals/trigger_eval.mjs [--skill <name>] [--trials N]
+ *   node scripts/evals/trigger_eval.mjs [--skill <name>] [--trials N] [--compare <report>|latest]
  *
  * A real trial runs `claude -p` on haiku in a throwaway git repo, capped at two
  * turns: the first tool call is all the grader needs. It reads the stream for a
@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { stateDir } from '../lib/state.mjs';
+import { COMPARE_DEFAULT_TRIALS, compareReports, loadBaseline, printComparison } from './compare.mjs';
 
 const TRIAL_BUDGET_USD = process.env.EVAL_BUDGET_USD ?? '0.3';
 /** Enough to see the first tool call without letting the skill run its course. */
@@ -397,7 +398,9 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
     process.exit(rows.every((row) => row.expected === row.actual) ? 0 : 1);
   }
   const only = process.argv.flatMap((arg, index) => (arg === '--skill' ? [process.argv[index + 1]] : []));
-  const trials = Number.parseInt(flagValue('--trials') ?? '1', 10);
+  const compareWith = flagValue('--compare');
+  const baseline = compareWith === undefined ? null : loadBaseline(compareWith, 'trigger');
+  const trials = Number.parseInt(flagValue('--trials') ?? String(baseline === null ? 1 : COMPARE_DEFAULT_TRIALS), 10);
   const prompts = listPrompts().filter((prompt) => only.length === 0 || only.includes(prompt.skill));
   const report = prompts.map((prompt) => {
     const results = Array.from({ length: trials }, () => runTriggerTrial(prompt));
@@ -414,5 +417,9 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   const dir = join(stateDir(), 'evals');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}-trigger.json`), JSON.stringify(report, null, 2));
+  if (baseline !== null) {
+    const keyOf = (/** @type {ITriggerPrompt} */ row) => `${row.skill} ${row.kind}: ${row.prompt}`;
+    process.exit(printComparison(baseline.path, compareReports(baseline.rows, report, keyOf)) ? 0 : 1);
+  }
   process.exit(report.every((row) => row.passAt1 === 1) ? 0 : 1);
 }

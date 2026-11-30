@@ -489,6 +489,9 @@ It never writes without asking.
 - `review-team` is the expensive one. Use it on large or risky diffs.
 - In Claude Code, `/usage` shows which skills and subagents earn their tokens.
 - Real evals cost money: `node scripts/evals/run.mjs --self-test` is free; real runs are capped per trial.
+- Before keeping a change to a skill or agent, run its eval once on the old setup, reinstall, then run it
+  again with `--compare latest`. It runs two trials per task (a regression can show in one run of two)
+  and exits non-zero when any task passed fewer trials than in the baseline.
 
 ## 12. When something is wrong
 

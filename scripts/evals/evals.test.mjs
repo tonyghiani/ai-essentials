@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { compareReports } from './compare.mjs';
 import { DECLARATIVE_TASKS } from './declarative_tasks.mjs';
 import { selfTest as reviewSelfTest } from './review_eval.mjs';
 import { listTasks, loadTask, runTrial } from './run.mjs';
@@ -39,6 +40,18 @@ describe('eval tasks', () => {
   it('grades every skill-trigger prompt so a stream that invokes the right skill passes and a wrong one fails', () => {
     const wrong = triggerSelfTest().filter((row) => row.expected !== row.actual);
     assert.deepEqual(wrong, []);
+  });
+
+  it('reports a task that failed one trial of two as regressed against a baseline where it always passed', () => {
+    const rows = compareReports(
+      [{ id: 'flaky', passAt1: 1 }, { id: 'steady', passAt1: 1 }],
+      [{ id: 'flaky', passAt1: 0.5 }, { id: 'steady', passAt1: 1 }],
+      (row) => row.id,
+    );
+    assert.deepEqual(
+      rows.map((row) => [row.key, row.status]),
+      [['flaky', 'regressed'], ['steady', 'same']],
+    );
   });
 
   it('uses unique task ids', () => {

@@ -8,7 +8,7 @@
  * quietly stops catching bugs is the failure nothing else in the setup notices.
  *
  *   node scripts/evals/review_eval.mjs --self-test
- *   node scripts/evals/review_eval.mjs [--task <id>] [--trials N]
+ *   node scripts/evals/review_eval.mjs [--task <id>] [--trials N] [--compare <report>|latest]
  *
  * Real runs start the installed agent as the session agent (`claude -p --agent
  * <name>`), so they test the generated agent file, its tools and its model.
@@ -34,6 +34,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoHome } from '../lib/paths.mjs';
 import { stateDir } from '../lib/state.mjs';
+import { COMPARE_DEFAULT_TRIALS, compareReports, loadBaseline, printComparison } from './compare.mjs';
 
 /** A cited line counts if it is this close to the planted one: agents cite the start of a hunk or the line after. */
 const LINE_TOLERANCE = 2;
@@ -342,7 +343,9 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
     process.exit(rows.every((row) => row.expected === row.actual) ? 0 : 1);
   }
   const only = flagValue('--task');
-  const trials = Number.parseInt(flagValue('--trials') ?? '1', 10);
+  const compareWith = flagValue('--compare');
+  const baseline = compareWith === undefined ? null : loadBaseline(compareWith, 'review');
+  const trials = Number.parseInt(flagValue('--trials') ?? String(baseline === null ? 1 : COMPARE_DEFAULT_TRIALS), 10);
   const tasks = REVIEW_TASKS.filter((task) => only === undefined || task.id === only);
   const report = tasks.map((task) => {
     const results = Array.from({ length: trials }, () => runReviewTrial(task));
@@ -354,5 +357,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   const dir = join(stateDir(), 'evals');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}-review.json`), JSON.stringify(report, null, 2));
+  if (baseline !== null) {
+    process.exit(printComparison(baseline.path, compareReports(baseline.rows, report, (row) => row.id)) ? 0 : 1);
+  }
   process.exit(report.every((row) => row.passAt1 === 1) ? 0 : 1);
 }

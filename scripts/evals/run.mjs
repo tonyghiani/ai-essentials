@@ -2,8 +2,11 @@
 /**
  * Eval harness for the delegation setup itself.
  *
- *   node scripts/evals/run.mjs --tool claude|codex|cursor [--task <id>] [--trials N]
+ *   node scripts/evals/run.mjs --tool claude|codex|cursor [--task <id>] [--trials N] [--compare <report>|latest]
  *   node scripts/evals/run.mjs --self-test
+ *
+ * With --compare the exit code says whether any task regressed against the
+ * baseline report, not whether every task passed (see compare.mjs).
  *
  * Each task is a small repo (fixture), a ticket, and a code grader that judges
  * the outcome in the resulting worktree, never the steps. A trial runs through
@@ -34,6 +37,7 @@ import { pathToFileURL } from 'node:url';
 import { keyToFileName, repoKey, repoRoot } from '../lib/repo.mjs';
 import { repoHome } from '../lib/paths.mjs';
 import { stateDir } from '../lib/state.mjs';
+import { COMPARE_DEFAULT_TRIALS, compareReports, loadBaseline, printComparison } from './compare.mjs';
 import { gradeDeclarative } from './declarative.mjs';
 import { DECLARATIVE_TASKS } from './declarative_tasks.mjs';
 
@@ -190,11 +194,14 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   }
   const tool = flagValue('--tool');
   if (tool !== 'claude' && tool !== 'codex' && tool !== 'cursor') {
-    process.stderr.write('usage: run.mjs --tool claude|codex|cursor [--task <id>] [--trials N] | --self-test\n');
+    process.stderr.write('usage: run.mjs --tool claude|codex|cursor [--task <id>] [--trials N] [--compare <report>|latest] | --self-test\n');
     process.exit(2);
   }
   const ids = flagValue('--task') === undefined ? listTasks() : [flagValue('--task')];
-  const trials = Number.parseInt(flagValue('--trials') ?? String(DEFAULT_TRIALS), 10);
+  const compareWith = flagValue('--compare');
+  // Loaded before any trial, so a missing baseline fails before money is spent.
+  const baseline = compareWith === undefined ? null : loadBaseline(compareWith, tool);
+  const trials = Number.parseInt(flagValue('--trials') ?? String(baseline === null ? DEFAULT_TRIALS : COMPARE_DEFAULT_TRIALS), 10);
   const report = [];
   for (const taskId of ids) {
     const result = await runTask({ taskId, tool, trials });
@@ -209,5 +216,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   const dir = join(stateDir(), 'evals');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}-${tool}.json`), JSON.stringify(report, null, 2));
+  if (baseline !== null) {
+    process.exit(printComparison(baseline.path, compareReports(baseline.rows, report, (row) => row.id)) ? 0 : 1);
+  }
   process.exit(report.every((result) => result.passAllK) ? 0 : 1);
 }
