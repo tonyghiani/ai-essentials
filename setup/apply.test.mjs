@@ -115,6 +115,15 @@ describe('mergeClaudeSettings', () => {
     assert.deepEqual(merged.permissions.ask, ['Bash(make deploy *)', 'Bash(sudo *)']);
   });
 
+  it('adds the sandbox when the live file has none, keeps one the user changed, and still adds the secret denies', () => {
+    const withSandbox = { ...reference, sandbox: { enabled: true, filesystem: { denyRead: ['~/**/.ssh/**'] } } };
+    assert.deepEqual(mergeClaudeSettings({}, withSandbox).sandbox, withSandbox.sandbox);
+    assert.deepEqual(mergeClaudeSettings({ sandbox: { enabled: false, filesystem: { denyRead: ['~/mine'] } } }, withSandbox).sandbox, {
+      enabled: false,
+      filesystem: { denyRead: ['~/mine', '~/**/.ssh/**'] },
+    });
+  });
+
   it('gives the same result when applied twice', () => {
     const once = mergeClaudeSettings({ theme: 'dark' }, reference);
     assert.deepEqual(mergeClaudeSettings(once, reference), once);

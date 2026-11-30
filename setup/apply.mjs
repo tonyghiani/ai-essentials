@@ -13,7 +13,7 @@
  * nothing the second time.
  *
  * Targets:
- *   ~/.claude/settings.json          permissions, attribution, hooks (autoMode is left alone: it is yours)
+ *   ~/.claude/settings.json          permissions, attribution, hooks; sandbox when absent, its denyRead always (autoMode is left alone: it is yours)
  *   ~/.cursor/hooks.json             hooks
  *   ~/.cursor/cli-config.json        attribution, permissions
  *   ~/.codex/hooks.json              hooks
@@ -188,10 +188,17 @@ export function mergeClaudeSettings(live, reference) {
     }
   }
   // Defaults, not policy: set once, then yours to change (with /autocompact or by hand).
-  for (const key of ['autoCompactWindow']) {
+  for (const key of ['autoCompactWindow', 'sandbox']) {
     if (key in reference && !(key in merged)) {
       merged[key] = structuredClone(reference[key]);
     }
+  }
+  // The secret-file denies inside the sandbox are policy, like the permission lists: always unioned in.
+  const refFilesystem = isRecord(reference.sandbox) && isRecord(reference.sandbox.filesystem) ? reference.sandbox.filesystem : {};
+  if (isRecord(merged.sandbox) && Array.isArray(refFilesystem.denyRead)) {
+    const filesystem = isRecord(merged.sandbox.filesystem) ? merged.sandbox.filesystem : {};
+    filesystem.denyRead = unionArrays(filesystem.denyRead, refFilesystem.denyRead);
+    merged.sandbox.filesystem = filesystem;
   }
   merged.hooks = mergeGroupedHooks(merged.hooks, reference.hooks);
 

@@ -6,7 +6,7 @@
  *   node scripts/guardrails/render.mjs --write   regenerate the generated blocks
  *
  * Generated blocks:
- *   claude/settings.reference.json   permissions
+ *   claude/settings.reference.json   permissions, sandbox
  *   cursor/cli-config.reference.json permissions
  *   codex/guardrails.rules           whole file (execpolicy rules)
  *
@@ -15,6 +15,12 @@
  * guard hook in every tool; Cursor's file carries the secret-file denies and
  * single-word commands.
  *
+ * With the Claude sandbox on, Claude Code hands the Read deny rules to the OS,
+ * so a test run's dependencies cannot read .env either: a node script read a
+ * nested .env with the sandbox off and got EPERM with it on. Those globs are
+ * anchored at the project root, though, so ~/.ssh stayed readable; the sandbox
+ * block repeats each one under the home directory.
+ *
  * @typedef {{ denyRead: string[], forbidden: string[][], ask: string[][], allow: { claude: string[] } }} IGuardrails
  */
 
@@ -22,6 +28,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoHome } from '../lib/paths.mjs';
+import { DEFAULT_ALLOWED_DOMAINS, DEFAULT_ALLOW_WRITE, UNSANDBOXED_COMMANDS } from '../work/sandbox_settings.mjs';
 
 /** @returns {IGuardrails} */
 export function loadGuardrails() {
@@ -40,6 +47,24 @@ export function claudePermissions(guardrails) {
     allow: guardrails.allow.claude,
     ask: guardrails.ask.map(bashRule),
     deny: [...guardrails.denyRead.map((glob) => `Read(${glob})`), ...guardrails.forbidden.map(bashRule)],
+  };
+}
+
+/**
+ * The interactive sandbox, on the same hosts, cache paths and excluded commands as headless runs.
+ * Unlike those it keeps the unsandboxed retry: a refused command goes back to the auto mode
+ * classifier instead of failing, since a person is there to notice.
+ *
+ * @param {IGuardrails} guardrails
+ * @returns {Record<string, unknown>}
+ */
+export function claudeSandbox(guardrails) {
+  return {
+    enabled: true,
+    autoAllowBashIfSandboxed: true,
+    excludedCommands: UNSANDBOXED_COMMANDS,
+    network: { allowedDomains: [...DEFAULT_ALLOWED_DOMAINS, 'localhost', '127.0.0.1'], allowLocalBinding: true },
+    filesystem: { allowWrite: DEFAULT_ALLOW_WRITE, denyRead: guardrails.denyRead.map((glob) => `~/${glob}`) },
   };
 }
 
@@ -94,7 +119,7 @@ export function expectedFiles() {
 
   const claudePath = join(root, 'claude', 'settings.reference.json');
   const { autoMode: removed, ...existing } = readJson(claudePath);
-  const claude = { ...existing, permissions: claudePermissions(guardrails) };
+  const claude = { ...existing, permissions: claudePermissions(guardrails), sandbox: claudeSandbox(guardrails) };
 
   const cursorPath = join(root, 'cursor', 'cli-config.reference.json');
   const cursor = { ...readJson(cursorPath), permissions: cursorPermissions(guardrails) };

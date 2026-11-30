@@ -42,7 +42,7 @@ export const DEFAULT_ALLOW_WRITE = ['~/.npm', '~/.cache'];
  * on macOS. These run outside the sandbox and stay behind the guard hook, which
  * is the layer that checks them.
  */
-const UNSANDBOXED_COMMANDS = ['gh *', 'git push *', 'git fetch *', 'git pull *'];
+export const UNSANDBOXED_COMMANDS = ['gh *', 'git push *', 'git fetch *', 'git pull *'];
 
 /** What a finished run must show, per ai-delegate mode. */
 const FINISHED_EVIDENCE = {
