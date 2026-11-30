@@ -83,6 +83,14 @@ When no similar PR carries a label, or the repo has none, open the PR without la
 
 ### 5. Open the draft
 
+A resumed or retried run may have opened the PR before it stopped. Check first:
+
+```bash
+gh pr view <branch> --json url,isDraft,state
+```
+
+If an open PR exists for this branch, do not create another: refresh its body with `gh pr edit <branch> --body-file "<spec-dir>/pr-body.md"`, add any missing labels with `--add-label`, and report its URL. If it is no longer a draft, the user marked it ready; leave it as it is and say so. Otherwise create it:
+
 ```bash
 gh pr create --draft --title "<concise title>" --body-file "<spec-dir>/pr-body.md" --label "<label>" --label "<label>"
 ```

@@ -106,6 +106,16 @@ export function isAgentBranch(root, branch) {
 }
 
 /**
+ * @param {string} root
+ * @param {string} branch
+ * @returns {string | null} The base recorded when the branch was created, or null for a branch this tool did not create.
+ */
+export function registeredBase(root, branch) {
+  const all = readJson(BRANCHES_FILE, {});
+  return all[repoKey(root)]?.[branch]?.base ?? null;
+}
+
+/**
  * Create and check out a new branch from the current HEAD. A dirty tree stops
  * here, because a new branch would carry the uncommitted work along and the
  * user has not said it belongs to this task.

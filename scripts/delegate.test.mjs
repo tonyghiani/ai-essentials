@@ -246,6 +246,22 @@ describe('delegate.sh', () => {
     assert.match(second.stderr, /already exists/);
   });
 
+  it('resumes a stopped run in its worktree, keeping the ledger and auditing from the original base', () => {
+    const cli = `node ${join(SCRIPTS, 'work', 'cli.mjs')}`;
+    run(DELEGATE, ['--repo', ctx.repo, '--slug', 'again', 'Two steps'], {
+      AI_ESSENTIALS_TOOL_CMD: `echo 1 > one.txt && git add one.txt && git commit -q -m "Step one" && ${cli} task add T1 one >/dev/null && ${cli} task pass T1 --evidence "'cat one.txt printed 1'" >/dev/null && ${cli} task add T2 two >/dev/null`,
+    });
+    const result = run(DELEGATE, ['--repo', ctx.repo, '--slug', 'again', '--resume'], {
+      AI_ESSENTIALS_TOOL_CMD: `printf "%s" "$AI_ESSENTIALS_PROMPT" > prompt.txt && ${cli} task list > ledger.json`,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const summary = JSON.parse(result.stdout);
+    assert.equal(summary.commits, 1);
+    assert.match(readFileSync(join(summary.worktree, 'prompt.txt'), 'utf8'), /continues an earlier one/);
+    const ledger = JSON.parse(readFileSync(join(summary.worktree, 'ledger.json'), 'utf8'));
+    assert.deepEqual(ledger.tasks.map((task) => [task.id, task.passes]), [['T1', true], ['T2', false]]);
+  });
+
   it('removes a worktree it created', () => {
     const made = JSON.parse(run(DELEGATE, ['--repo', ctx.repo, '--slug', 'gone', 'G'], { AI_ESSENTIALS_TOOL_CMD: 'true' }).stdout);
     const removed = run(DELEGATE, ['--remove', '--repo', ctx.repo, '--slug', 'gone']);

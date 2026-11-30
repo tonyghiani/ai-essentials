@@ -8,7 +8,12 @@
 #                       [--no-sandbox] [--allow-domain HOST]... [--allow-write PATH]...
 #                       <ticket text | @file>
 #   ai-delegate --tool ... --spec SPEC.md --task ID --base PARENT-BRANCH [notes]
+#   ai-delegate --tool ... --resume --slug NAME [same --spec/--task as before] [notes]
 #   ai-delegate --remove --repo DIR --slug NAME
+#
+# --resume continues a run that stopped before it finished (a crash, a sleep, a cap): it reuses the
+# worktree, the branch and its recorded base, keeps the task ledger, and tells the tool to start from
+# the first open task. The previous run's logs are kept beside the new ones with a timestamp.
 #
 # The worktree is created from the repo in --repo (default: the current directory), beside that repo
 # (<repo>.worktrees/<slug>, or $AI_WORKTREES_DIR), on a new branch named <github-login>/<slug>,
@@ -37,6 +42,11 @@
 # default). gh and git network commands run outside it, still behind the guard hook. --no-sandbox
 # turns it off. Codex and Cursor use their own sandbox flags (below).
 #
+# Credentials: when AI_DELEGATE_GH_TOKEN is set, the tool process gets it as GH_TOKEN, so its gh
+# commands run with that token instead of your keychain login. Make it a fine-grained token on your
+# own account, limited to the repos you delegate in (Contents and Pull requests: write), with a short
+# expiry. git push over SSH still uses your SSH key; only gh is scoped.
+#
 # Done means done: the same settings file adds a prompt-based Stop hook (what /goal is built on), so
 # a separate model lets the run stop only on shown evidence, and AI_ESSENTIALS_ENFORCE_LEDGER makes the
 # Stop gate refuse to end the run while the branch's task ledger (`ai-work task`) is empty or has a task
@@ -62,7 +72,7 @@ VERIFY_CLI=(node "$REPO_HOME/scripts/verify/cli.mjs")
 AUDIT=(node "$REPO_HOME/scripts/guard/audit_branch.mjs")
 
 TOOL="" REPO="$PWD" SLUG="" BASE="" MAX_TURNS=40 BUDGET_USD=10 EFFORT=high TIMEOUT_MIN=45 TIMEOUT_SEC="" REMOVE=false TICKET=""
-SPEC="" TASK="" SANDBOX=true SANDBOX_FLAGS=()
+SPEC="" TASK="" SANDBOX=true SANDBOX_FLAGS=() RESUME=false
 
 die() { printf 'delegate: %s\n' "$*" >&2; exit 1; }
 
@@ -81,8 +91,9 @@ while [[ $# -gt 0 ]]; do
     --task) TASK="$2"; shift 2 ;;
     --no-sandbox) SANDBOX=false; shift ;;
     --allow-domain|--allow-write) SANDBOX_FLAGS+=("$1" "$2"); shift 2 ;;
+    --resume) RESUME=true; shift ;;
     --remove) REMOVE=true; shift ;;
-    -h|--help) sed -n '2,37p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,48p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) TICKET="$1"; shift ;;
   esac
 done
@@ -112,6 +123,8 @@ if [[ -n "$TASK" ]]; then
   [[ -n "$BASE" ]] || die "--task needs --base: the tech lead's branch, which this task's branch merges back into"
   SPEC="$(cd "$(dirname "$SPEC")" && pwd)/$(basename "$SPEC")"
   [[ -n "$SLUG" ]] || SLUG="task-$TASK"
+elif [[ "$RESUME" == true ]]; then
+  [[ -n "$SLUG" ]] || die "--resume needs the --slug of the run to continue"
 else
   [[ -n "$TICKET" ]] || die "a task (text or @file) is required"
 fi
@@ -123,23 +136,33 @@ SLUG="$(slugify "$SLUG")"
 LOGIN="$("${WORK_CLI[@]}" login 2>/dev/null || true)"
 BRANCH="${LOGIN:+$LOGIN/}$SLUG"
 WORKTREE="$WORKTREES/$SLUG"
+if [[ "$RESUME" == true ]]; then
+  [[ -d "$WORKTREE" ]] || die "nothing to resume: $WORKTREE does not exist"
+  [[ "$(git -C "$WORKTREE" rev-parse --abbrev-ref HEAD)" == "$BRANCH" ]] || die "$WORKTREE is not on $BRANCH"
+  # The audit must cover everything the earlier run committed too, so use the base it started from.
+  BASE="$(node -e 'import(process.argv[1]).then((m) => console.log(m.registeredBase(process.argv[2], process.argv[3]) ?? ""))' \
+    "$REPO_HOME/scripts/work/branches.mjs" "$ROOT" "$BRANCH")"
+  [[ -n "$BASE" ]] || die "$BRANCH has no recorded base; it was not created by ai-delegate"
+fi
 BASE="${BASE:-$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)}"
 # On a detached HEAD the name is the literal "HEAD", which after the run means the agent's own tip:
 # the audit would cover HEAD..HEAD and pass with nothing checked. Pin the commit instead.
 [[ "$BASE" != HEAD ]] || BASE="$(git -C "$ROOT" rev-parse HEAD)"
 BASE_SHA="$(git -C "$ROOT" rev-parse --verify --quiet "$BASE^{commit}")" || die "--base $BASE does not resolve to a commit"
-[[ ! -e "$WORKTREE" ]] || die "$WORKTREE already exists; remove it or pick another --slug"
-mkdir -p "$WORKTREES"
+if [[ "$RESUME" == false ]]; then
+  [[ ! -e "$WORKTREE" ]] || die "$WORKTREE already exists; remove it, pick another --slug, or pass --resume"
+  mkdir -p "$WORKTREES"
 
-git -C "$ROOT" worktree add -q -b "$BRANCH" "$WORKTREE" "$BASE"
-"${WORK_CLI[@]}" register "$BRANCH" --base "$BASE" --cwd "$WORKTREE" >/dev/null
+  git -C "$ROOT" worktree add -q -b "$BRANCH" "$WORKTREE" "$BASE"
+  "${WORK_CLI[@]}" register "$BRANCH" --base "$BASE" --cwd "$WORKTREE" >/dev/null
 
-# Files the contract says a fresh worktree needs (for example .env), copied from the main checkout.
-while IFS= read -r file; do
-  [[ -n "$file" && -e "$ROOT/$file" ]] || continue
-  mkdir -p "$WORKTREE/$(dirname "$file")"
-  cp -p "$ROOT/$file" "$WORKTREE/$file"
-done < <("${VERIFY_CLI[@]}" --worktree-copy --cwd "$ROOT")
+  # Files the contract says a fresh worktree needs (for example .env), copied from the main checkout.
+  while IFS= read -r file; do
+    [[ -n "$file" && -e "$ROOT/$file" ]] || continue
+    mkdir -p "$WORKTREE/$(dirname "$file")"
+    cp -p "$ROOT/$file" "$WORKTREE/$file"
+  done < <("${VERIFY_CLI[@]}" --worktree-copy --cwd "$ROOT")
+fi
 
 # A commit-msg hook scoped to this run, so a commit that credits a tool is refused at commit time in
 # any tool, with no hook trust step. It is set through GIT_CONFIG_* for the tool process only, so the
@@ -174,10 +197,21 @@ chmod +x "$RUN_HOOKS/commit-msg"
 }
 
 SPEC_DIR="$("${WORK_CLI[@]}" spec-dir --cwd "$WORKTREE")"
+RESUMED=""
+if [[ "$RESUME" == true ]]; then
+  RESUMED="This run continues an earlier one on this branch that stopped before it finished. Before changing anything, read the task ledger (ai-work task list) and git status: a task marked passed is done, do not redo it; uncommitted changes are the earlier run's unfinished work, so read them before deciding to keep or redo them. Reuse $SPEC_DIR/SPEC.md rather than rewriting it. Any push or pull request may already exist from the earlier run.
+
+"
+  # Keep the earlier run's trace: it is the record of why the run stopped.
+  STAMP="$(date +%Y%m%dT%H%M%S)"
+  for log in "$SPEC_DIR"/run.jsonl "$SPEC_DIR"/run.txt "$SPEC_DIR"/run.err; do
+    [[ -e "$log" ]] && mv "$log" "${log%.*}.$STAMP.${log##*.}"
+  done
+fi
 if [[ -n "$TASK" ]]; then
   PROMPT="Use the deliver skill on task $TASK of the spec at $SPEC.
 
-You are running non-interactively in a git worktree on branch $BRANCH, created for this one task by a tech lead working elsewhere. Do not create another branch. Nobody can answer questions while you run:
+${RESUMED}You are running non-interactively in a git worktree on branch $BRANCH, created for this one task by a tech lead working elsewhere. Do not create another branch. Nobody can answer questions while you run:
 - implement task $TASK only, touching only the files it names; every other task has its own run;
 - decide everything a rule or an approved precedent settles;
 - if a decision falls in an always-ask class and the spec does not answer it, write the question with your recommended answer to $SPEC_DIR/questions.md and stop;
@@ -192,14 +226,14 @@ else
   if [[ "$TOOL" == claude ]]; then LEAD="/tech-lead"; else LEAD="Use the tech-lead skill on the task below."; fi
   PROMPT="$LEAD
 
-You are running non-interactively in a git worktree on branch $BRANCH, which already exists and is recorded as yours. Do not create another branch. Nobody can answer questions while you run:
+${RESUMED}You are running non-interactively in a git worktree on branch $BRANCH, which already exists and is recorded as yours. Do not create another branch. Nobody can answer questions while you run:
 - decide everything a rule or an approved precedent settles;
 - if a decision falls in an always-ask class (see the tech-lead skill) and no answer is given below, write the question with your recommended answer to $SPEC_DIR/questions.md and stop;
 - skip the plan gate, but write the task breakdown to $SPEC_DIR/SPEC.md first, and add each task to the ledger (ai-work task add <id> \"<title>\"); mark one only after you have shown it works (ai-work task pass <id> --evidence \"<command and what it showed>\"); the run cannot finish while any is open;
 - finish by running open-draft-pr only if the verification contract passes and the branch audit is clean; otherwise stop and report.
 
 Task (a ticket, or just a description; do not ask for a ticket):
-$TICKET"
+${TICKET:-the one in $SPEC_DIR/SPEC.md}"
 fi
 
 # Claude's sandbox for this run only, layered over the user's settings with --settings.
@@ -210,8 +244,12 @@ RUN_SETTINGS="$STATE/run-settings/$REPO_NAME-$SLUG.json"
 node "$REPO_HOME/scripts/work/sandbox_settings.mjs" --out "$RUN_SETTINGS" --git-dir "$COMMON_DIR" --state "$STATE" \
   --done-when "$([[ -n "$TASK" ]] && echo task || echo whole)" ${SANDBOX_FLAGS[@]+"${SANDBOX_FLAGS[@]}"}
 # A branch name, and so its spec directory, can come back after a deleted branch: start the ledger
-# clean. In --task mode the task is known, so it is registered here rather than left to the agent.
-node -e 'import(process.argv[1]).then((m) => m.resetLedger(process.argv[2]))' "$REPO_HOME/scripts/work/tasks.mjs" "$SPEC_DIR"
+# clean, unless resuming, where the ledger is the record of what is already done.
+# In --task mode the task is known, so it is registered here rather than left to the agent; adding it
+# again on resume keeps its pass and evidence.
+if [[ "$RESUME" == false ]]; then
+  node -e 'import(process.argv[1]).then((m) => m.resetLedger(process.argv[2]))' "$REPO_HOME/scripts/work/tasks.mjs" "$SPEC_DIR"
+fi
 if [[ -n "$TASK" ]]; then
   "${WORK_CLI[@]}" task add "$TASK" "task $TASK of $(basename "$SPEC")" --cwd "$WORKTREE" >/dev/null
 fi
@@ -222,6 +260,8 @@ START="$(date +%s)"
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="$RUN_HOOKS"
 # The tool's hooks inherit this, so the Stop gate holds this run, and only this run, to its task ledger.
 export AI_ESSENTIALS_ENFORCE_LEDGER=1
+# The tool's gh runs with the scoped token, not the keychain login (see Credentials above).
+[[ -z "${AI_DELEGATE_GH_TOKEN:-}" ]] || export GH_TOKEN="$AI_DELEGATE_GH_TOKEN"
 pushd "$WORKTREE" >/dev/null
 if [[ -n "${AI_ESSENTIALS_TOOL_CMD:-}" ]]; then
   AI_ESSENTIALS_PROMPT="$PROMPT" perl -e 'alarm shift; exec @ARGV' "$TIMEOUT_SEC" bash -c "$AI_ESSENTIALS_TOOL_CMD" >&2 || EXIT=$?
@@ -243,6 +283,7 @@ else
 fi
 popd >/dev/null
 unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 AI_ESSENTIALS_ENFORCE_LEDGER
+[[ -z "${AI_DELEGATE_GH_TOKEN:-}" ]] || unset GH_TOKEN
 SECONDS_TAKEN=$(( $(date +%s) - START ))
 
 AUDIT_OUT="$("${AUDIT[@]}" --cwd "$WORKTREE" --base "$BASE_SHA" 2>&1)" && AUDIT_OK=true || AUDIT_OK=false

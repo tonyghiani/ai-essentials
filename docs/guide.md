@@ -251,6 +251,16 @@ Read the summary first:
 | `"audit": { "ok": false }` | A commit or body credited a tool or used another identity | Look at `audit.output`; do not push |
 | `"verify": { "ok": false }` | The contract fails on the final state | `cd` into the worktree and look |
 | `"commits": 0` and no questions | It did not finish | Read `<specDir>/run.jsonl` (Claude: every step, ending in a `result` event with cost and turns) or `run.txt` (Codex, Cursor) and `run.err` |
+| It stopped partway (crash, sleep, cap hit) | Some tasks passed, some open | `ai-delegate --tool claude --resume --slug <slug>`; add the same `--spec`/`--task` for a task run |
+
+**Resuming.** `--resume` reuses the worktree, the branch and the base it started from, and keeps the task ledger, so the agent
+starts at the first open task instead of from zero. The earlier run's logs stay in the spec dir with a timestamp. Pass notes as the
+last argument ("the earlier run hit the budget cap during T3") if they help.
+
+**Scoped GitHub token.** Delegated runs call `gh` outside the sandbox, by default with your keychain login, which reaches every repo
+you can. Export `AI_DELEGATE_GH_TOKEN` (a fine-grained token on your own account, limited to the repos you delegate in, with
+Contents and Pull requests write access and a short expiry) and the run's `gh` uses it instead. `git push` over SSH still uses your
+SSH key.
 
 **Headless runs can open a draft PR on their own.** The prompt tells the agent to run `open-draft-pr` when the contract passes and the
 audit is clean. If you want the run to stop before pushing, say so in the task: "Do not push and do not open a PR."
