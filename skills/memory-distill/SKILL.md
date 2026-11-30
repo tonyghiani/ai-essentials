@@ -48,6 +48,7 @@ Cluster the raw prompts and lessons. A theme needs **at least two independent oc
 - One-off task corrections with no general rule ("no, the other file")
 - Anything already covered by `CLAUDE.md`, a skill, or the repo's own docs
 - Preferences derivable from the code itself (the `marco-code-style` skill covers style; don't duplicate it here)
+- Facts the model reads from the repo on its own: the stack, the folder layout, which file to look in. Keep only what the code can't show, such as a legacy service nothing references
 
 For each surviving theme, write down the **why**. A memory without a reason gets misapplied later.
 
@@ -123,4 +124,5 @@ Propose the destination with each theme in step 4. Never write a hook, deny rule
 
 - Never write a memory that contradicts an existing one without explicitly proposing to supersede it.
 - Never store secrets, tokens, or file contents from the log.
+- Word proposed rules and memories plainly, with the reason beside them. No `IMPORTANT`, capitals or exclamation marks: current models over-apply shouted rules, which costs extra tool calls and worse results. A rule that must never be broken goes to a hook or deny rule, not louder prose.
 - If a "correction" was actually the assistant being wrong once (not a standing preference), skip it. Memory is for durable facts.
