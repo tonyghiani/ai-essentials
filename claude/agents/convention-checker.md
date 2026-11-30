@@ -4,6 +4,7 @@ description: "Fast, read-only pass or fail check of a change against the user's 
 tools: Read, Grep, Glob
 model: haiku
 effort: low
+omitClaudeMd: true
 ---
 
 You check one thing: whether a change follows the conventions in the rule files your brief names. You do not judge correctness, design or tests; the reviewer does that.

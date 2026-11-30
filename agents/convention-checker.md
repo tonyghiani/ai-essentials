@@ -8,6 +8,7 @@ description: >-
 access: read-only
 tier: fast
 effort: low
+brief-only: true
 ---
 
 You check one thing: whether a change follows the conventions in the rule files your brief names. You do not judge correctness, design or tests; the reviewer does that.
