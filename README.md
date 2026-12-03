@@ -4,6 +4,121 @@ Personal AI agent configuration: rules, skills, subagents, and presentation asse
 
 See [AGENTS.md](AGENTS.md) for a quick index when working inside this repo.
 
+## Architecture
+
+Three views of the same harness: how the repo reaches each tool, what fires during a session, and how a ticket becomes a draft PR that feeds corrections back into the repo. When you add a hook, an `ai-*` command or a step in the delivery flow, update the matching diagram in the same commit.
+
+### 1. Install: one repo, four tools
+
+This repo is the only source. The installer links it into each tool's config folder, merges settings it can't symlink, and puts the `ai-*` commands on your PATH. Skills and hooks reach the repo through those commands, never through a path into it.
+
+```mermaid
+flowchart LR
+  subgraph repo["ai-essentials (source of truth)"]
+    rules["rules/*.mdc"]
+    skills["skills/*/SKILL.md"]
+    agents["agents/*.md"]
+    hooks["claude/ cursor/ codex/<br/>hooks + global instructions"]
+    policy["policy/<br/>guardrails, attribution patterns,<br/>decisions"]
+    scripts["scripts/<br/>verify, guard, work, checkup"]
+  end
+
+  install["setup/install.sh<br/>--all --config-write --doctor"]
+  repo --> install
+
+  install -->|symlinks| claude["~/.claude<br/>CLAUDE.md, rules, skills, hooks"]
+  install -->|symlinks| cursor["~/.cursor<br/>rules, skills, agents"]
+  install -->|symlinks + TOML agents| codex["~/.codex + ~/.agents/skills"]
+  install -->|symlinks| opencode["~/.config/opencode"]
+  install -->|render_agents.py| generated["~/.ai-essentials/generated<br/>per-tool agents"]
+  install -->|merge, back up first| settings["settings.json, hooks.json<br/>not symlinked"]
+  install -->|links| bin["~/.local/bin<br/>ai-work, ai-verify, ai-decisions,<br/>ai-pr-body, ai-proof, ai-audit,<br/>ai-delegate, ai-fanout, ai-checkup"]
+  install --> stable["~/.ai-essentials/repo<br/>stable link back to this repo"]
+
+  policy -->|guardrails/render.mjs| settings
+  bin --> scripts
+  plugin[".claude-plugin<br/>portable subset for teammates"] -.-> claude
+```
+
+### 2. A session: what each hook does
+
+Hooks are thin: each reads the event, calls into `scripts/`, and either logs to the state folder or blocks. The Stop hook is the gate: it runs the repo's verification contract on the files this session edited and sends the agent back while a check fails. Cursor and Codex carry the same guard and verify hooks; this view is Claude Code's full set.
+
+```mermaid
+flowchart LR
+  subgraph events["Claude Code events"]
+    e1(["SessionStart"])
+    e2(["UserPromptSubmit"])
+    e3(["PreToolUse: Skill"])
+    e4(["PreToolUse: Bash"])
+    e5(["PreToolUse: Edit/Write<br/>only inside tech-lead, deliver"])
+    e6(["PostToolUse: Edit/Write"])
+    e7(["PostToolUse: Bash"])
+    e8(["Stop"])
+  end
+
+  e1 --> h1["session-context<br/>branch, spec, ledger, contract,<br/>hard rules after compaction"]
+  e2 --> h2[log-correction-signal]
+  e3 --> h3[log-skill-use]
+  e4 --> h4["guard-git<br/>no tool credit, drafts only,<br/>no force push"]
+  e5 --> h5["edit-scope<br/>keeps edits inside the task"]
+  e6 --> h6["format-on-edit<br/>records edited file, formats it"]
+  e7 --> h7["quiet-checks<br/>passing run shrinks to one line"]
+  e8 --> h8["verify-on-stop<br/>runs the contract on edited files"]
+
+  contract[("contracts/host__owner__repo.json<br/>gitignored")]
+  patterns[("policy/attribution-patterns.json")]
+  state[("~/.ai-essentials/state<br/>corrections, skill use,<br/>verify failures, specs, ledger")]
+
+  h4 --> patterns
+  h6 --> contract
+  h8 --> contract
+  h2 --> state
+  h3 --> state
+  h6 --> state
+  h8 --> state
+  h1 --> state
+  h8 -->|check fails| block["turn blocked,<br/>agent fixes the cause"]
+```
+
+### 3. Delivery and the learning loop
+
+`/tech-lead` takes a ticket to a draft PR; `ai-delegate` and `ai-fanout` run the same skills headless in a sandboxed worktree beside the repo. Every correction, failed check and accepted review comment lands in the state folder, and `memory-distill` turns the repeated ones into changes to this repo, which the next install ships everywhere.
+
+```mermaid
+flowchart TB
+  ticket([Ticket or description]) --> tl["/tech-lead"]
+  headless["ai-delegate / ai-fanout<br/>headless, worktree, OS sandbox,<br/>turn and budget caps"] --> tl
+
+  tl --> branch["ai-work: own branch<br/>stops on a dirty tree"]
+  branch --> intake["Intake<br/>always-ask classes, ai-decisions,<br/>ai-verify --where"]
+  intake -.no contract.-> vc[verify-contract]
+  intake -.unfamiliar area.-> dr[deep-research]
+  intake --> grill["grill-me<br/>numbered questions, SPEC.md"]
+  grill --> gate{"Plan gate<br/>you approve"}
+  gate --> deliver["deliver, one task at a time<br/>tdd when a test earns its place"]
+  deliver --> review["reviewer + convention-checker<br/>skeptic on serious findings,<br/>specialists when the diff calls for them"]
+  review -->|at most 2 rounds| deliver
+  review --> body["pr-description-template<br/>ai-pr-body + ai-proof"]
+  body --> open["open-draft-pr<br/>ai-audit, push, draft PR"]
+  open --> watch["ci-babysit / review-pr-comments"]
+  watch -->|you decide what leaves draft| you([You])
+
+  subgraph learning["Learning loop"]
+    logs[("corrections.jsonl<br/>verify-failures.jsonl<br/>lessons.jsonl")]
+    distill["/memory-distill<br/>proposes, you approve"]
+    checkup["ai-checkup<br/>unused skills, context cost,<br/>hook errors, stale memory"]
+    evals["scripts/evals<br/>self-test, review_eval,<br/>trigger_eval"]
+  end
+
+  watch -->|ai-work lesson| logs
+  logs --> distill
+  distill -->|memory, CLAUDE.md line, hook,<br/>skill gotcha, eslint rule,<br/>eval task, decision precedent| repoNode[["ai-essentials repo"]]
+  checkup -->|prune| repoNode
+  evals -->|regressions| repoNode
+  repoNode -->|setup/install.sh| tl
+```
+
 ## Repository layout
 
 ```
