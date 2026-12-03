@@ -27,6 +27,10 @@ instead. Don't make the user answer something the code already knows.
 For each question, provide your **recommended answer** so they can say "yes"
 or push back instead of starting from a blank.
 
+## Where to spend depth
+
+Rank the open branches by expected pain: how likely the decision is to change later, times how hard it is to change. Grill the hard-to-reverse ones fully (schemas, public contracts, data migrations). For cheap, reversible choices, state a default and move on. Otherwise the interview gives a button colour the same attention as a schema and wastes the user's time.
+
 ## When to stop
 
 You stop grilling when:
