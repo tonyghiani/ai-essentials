@@ -61,6 +61,7 @@ Present each candidate as:
 **Type:** feedback | project | user | reference
 **Claim:** <one line>
 **Why:** <the reason it matters>
+**Signals:** <how many entries across sources back the theme>
 **Evidence:** <2-3 quoted fragments from the log, with dates>
 **Action:** new file | update <existing-file.md> | supersedes <old-file.md>
 **Destination:** memory | instruction line | path rule | lint rule | hook or deny rule | skill gotcha | eval task | precedent
