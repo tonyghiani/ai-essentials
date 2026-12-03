@@ -1,25 +1,32 @@
 #!/usr/bin/env node
 /**
  * Proof of done that a reviewer can open: screenshots, recordings and reports
- * the agent saved while verifying, published so a PR body can link them.
+ * the agent saved while verifying, ready to go into a PR body.
  *
  *   dir     [--cwd <dir>]                         print the folder to save proof files in
- *   publish [--cwd <dir>] [--remote <name>]       push the folder to the proof branch, write proof.md
+ *   attach  [--cwd <dir>]                         write proof.md and print the `--attach` flags for gh
+ *   publish [--cwd <dir>] [--remote <name>]       fallback: push the folder to a proof branch, write proof.md
  *
- * GitHub has no API for attaching a file to a PR body, so the files go to a
- * branch of the repository itself (`ai-proof`, one folder per work branch),
- * pushed with git plumbing: a temporary index and `commit-tree`, so the working
- * tree, the index and the current branch are never touched. Links point at the
- * commit, not the branch, so an old PR keeps showing its images after the
- * branch moves on. Only the spec directory's `proof/` folder is published, and
- * the push is never forced.
+ * `attach` is the normal route. GitHub CLI 2.99.0 added `--attach` to its PR
+ * create, edit and comment commands: it uploads a local image or video and
+ * rewrites a Markdown reference to that path into the uploaded asset, so the PR
+ * shows it inline (a video as a player). proof.md references the files by
+ * absolute path and the flags name the same paths. A text report is inlined as a
+ * code block, since only images and video can be attached.
+ *
+ * `publish` is for a gh older than 2.99.0. It has no upload API behind it, so
+ * the files go to a branch of the repository itself (`ai-proof`, one folder per
+ * work branch), pushed with git plumbing: a temporary index and `commit-tree`,
+ * so the working tree, the index and the current branch are never touched.
+ * Links point at the commit, not the branch, so an old PR keeps showing its
+ * images after the branch moves on. The push is never forced.
  *
  * The remote is `--remote`, then AI_PROOF_REMOTE, then the remote the work
  * branch tracks, then remote.pushDefault, then origin.
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +38,14 @@ const PROOF_FOLDER = 'proof';
 const PROOF_MARKDOWN = 'proof.md';
 const GIT_TIMEOUT_MS = 120_000;
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
+const VIDEO = /\.(mp4|mov|webm)$/i;
+/** First gh release with `--attach`. */
+const MIN_GH_ATTACH = [2, 99, 0];
+/** A text report longer than this is a summary's job, not a PR body's. */
+const MAX_INLINE_REPORT_CHARS = 4000;
+const MEGABYTE = 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * MEGABYTE;
+const MAX_VIDEO_BYTES = 100 * MEGABYTE;
 
 /**
  * @param {string} specDirPath
@@ -91,6 +106,68 @@ export function proofMarkdown(entries) {
   return entries
     .map(({ name, url }) => (IMAGE.test(name) ? `![${name}](${url})` : `[${name}](${url})`))
     .join('\n\n');
+}
+
+/**
+ * @param {string} versionOutput What `gh --version` printed.
+ * @returns {boolean} True when this gh has `--attach`.
+ */
+export function ghSupportsAttach(versionOutput) {
+  const match = /gh version (\d+)\.(\d+)\.(\d+)/.exec(versionOutput);
+  if (match === null) {
+    return false;
+  }
+  const version = [Number(match[1]), Number(match[2]), Number(match[3])];
+  for (let index = 0; index < MIN_GH_ATTACH.length; index += 1) {
+    if (version[index] !== MIN_GH_ATTACH[index]) {
+      return version[index] > MIN_GH_ATTACH[index];
+    }
+  }
+  return true;
+}
+
+/**
+ * What a PR body gets for the proof files when `gh --attach` uploads them: an
+ * image or video references its path, which gh rewrites to the uploaded asset;
+ * a short text report is inlined; anything else is left out and reported.
+ *
+ * @param {Array<{ name: string, path: string, text?: string, bytes: number }>} files
+ * @returns {{ markdown: string, attach: string[], skipped: string[] }}
+ */
+export function attachPlan(files) {
+  /** @type {string[]} */
+  const blocks = [];
+  /** @type {string[]} */
+  const attach = [];
+  /** @type {string[]} */
+  const skipped = [];
+  for (const { name, path, text, bytes } of files) {
+    const isImage = IMAGE.test(name);
+    if (isImage || VIDEO.test(name)) {
+      const limit = isImage ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+      if (bytes > limit) {
+        skipped.push(`${name} (over ${limit / MEGABYTE} MB, which GitHub refuses)`);
+        continue;
+      }
+      const alt = name.replace(/\.[^.]+$/, '');
+      // An image takes its alt text from the flag; a video has none and its reference stands alone.
+      attach.push(isImage ? `${path}#${alt}` : path);
+      blocks.push(isImage ? `![${alt}](${path})` : `![](${path})`);
+    } else if (text !== undefined && text.length <= MAX_INLINE_REPORT_CHARS) {
+      blocks.push(`**${name}**\n\n\`\`\`\`text\n${text.trimEnd()}\n\`\`\`\``);
+    } else {
+      skipped.push(`${name} (not an image or video, and too long to inline; put its result lines in the ledger evidence)`);
+    }
+  }
+  return { markdown: blocks.join('\n\n'), attach, skipped };
+}
+
+/**
+ * @param {string} value
+ * @returns {string} The value in single quotes, safe in a POSIX shell.
+ */
+export function shellQuote(value) {
+  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 /**
@@ -182,6 +259,15 @@ export function publishProof({ root, remote, workBranch, dir }) {
 }
 
 /**
+ * @param {string} path
+ * @returns {string | undefined} The file as text, or undefined when it is binary.
+ */
+function readTextFile(path) {
+  const text = readFileSync(path, 'utf8');
+  return text.includes('\u0000') ? undefined : text;
+}
+
+/**
  * @param {string} flag
  * @returns {string | undefined}
  */
@@ -209,6 +295,23 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   const spec = specDir(/** @type {string} */ (root), /** @type {string} */ (branch));
   if (command === 'dir') {
     process.stdout.write(`${proofDir(spec)}\n`);
+  } else if (command === 'attach') {
+    const version = spawnSync('gh', ['--version'], { encoding: 'utf8' });
+    if (version.status !== 0 || !ghSupportsAttach(version.stdout)) {
+      fail('ai-proof: this gh has no --attach (it needs 2.99.0 or later). Upgrade it, or run ai-proof publish to link the files from a proof branch instead.');
+    }
+    const dir = proofDir(spec);
+    const files = proofFiles(dir).map((name) => {
+      const path = join(dir, name);
+      const isMedia = IMAGE.test(name) || VIDEO.test(name);
+      return { name, path, bytes: statSync(path).size, text: isMedia ? undefined : readTextFile(path) };
+    });
+    const plan = attachPlan(files);
+    writeFileSync(proofMarkdownPath(spec), plan.markdown === '' ? '' : `${plan.markdown}\n`, 'utf8');
+    for (const note of plan.skipped) {
+      process.stderr.write(`ai-proof: left out ${note}.\n`);
+    }
+    process.stdout.write(`${plan.attach.map((value) => `--attach ${shellQuote(value)}`).join(' ')}\n`);
   } else if (command === 'publish') {
     const remote = pickRemote(/** @type {string} */ (root), /** @type {string} */ (branch), flagValue('--remote'));
     const result = publishProof({
@@ -231,6 +334,6 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
       process.stderr.write(`ai-proof: ${remote} is not a github.com remote, so these files have no link; reference them by path on ${PROOF_BRANCH}.\n`);
     }
   } else {
-    fail('Usage: ai-proof dir | ai-proof publish [--remote <name>] [--cwd <dir>]');
+    fail('Usage: ai-proof dir | ai-proof attach | ai-proof publish [--remote <name>] [--cwd <dir>]');
   }
 }

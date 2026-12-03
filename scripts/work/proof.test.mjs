@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { proofMarkdown, proofUrl, publishProof, PROOF_BRANCH } from './proof.mjs';
+import { attachPlan, ghSupportsAttach, proofMarkdown, proofUrl, publishProof, PROOF_BRANCH, shellQuote } from './proof.mjs';
 
 /**
  * @param {string} cwd
@@ -36,6 +36,33 @@ describe('proof links', () => {
       ]),
       '![after.png](https://x/after.png)\n\n[walkthrough.mp4](https://x/walkthrough.mp4)',
     );
+  });
+});
+
+describe('attach route', () => {
+  it('needs gh 2.99.0 or later', () => {
+    assert.equal(ghSupportsAttach('gh version 2.106.0 (2026-11-25)'), true);
+    assert.equal(ghSupportsAttach('gh version 2.99.0 (2026-09-01)'), true);
+    assert.equal(ghSupportsAttach('gh version 2.92.0 (2026-04-28)'), false);
+    assert.equal(ghSupportsAttach('not gh'), false);
+  });
+
+  it('references images and video by path, inlines a short report, and says what it left out', () => {
+    const plan = attachPlan([
+      { name: 'after.png', path: '/p/after.png', bytes: 10 },
+      { name: 'walkthrough.webm', path: '/p/walkthrough.webm', bytes: 10 },
+      { name: 'api.txt', path: '/p/api.txt', bytes: 10, text: 'HTTP/1.1 200 OK\n' },
+      { name: 'huge.png', path: '/p/huge.png', bytes: 11 * 1024 * 1024 },
+      { name: 'log.txt', path: '/p/log.txt', bytes: 9000, text: 'x'.repeat(9000) },
+    ]);
+    assert.deepEqual(plan.attach, ['/p/after.png#after', '/p/walkthrough.webm']);
+    assert.match(plan.markdown, /^!\[after\]\(\/p\/after\.png\)\n\n!\[\]\(\/p\/walkthrough\.webm\)\n\n\*\*api\.txt\*\*/);
+    assert.match(plan.markdown, /HTTP\/1\.1 200 OK/);
+    assert.equal(plan.skipped.length, 2);
+  });
+
+  it('quotes a value for the shell', () => {
+    assert.equal(shellQuote("/p/it's.png#it's"), "'/p/it'\\''s.png#it'\\''s'");
   });
 });
 

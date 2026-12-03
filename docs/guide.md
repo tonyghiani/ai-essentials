@@ -44,7 +44,7 @@ Skills and agents never refer to this repository. They call these commands by na
 | `ai-verify` | Runs, locates (`--where`) or trusts (`--trust`) a repo's verification contract |
 | `ai-decisions` | Lists, matches and records your decision precedents; `classes` prints the always-ask classes |
 | `ai-pr-body` | Validates the PR body against `pr-description-template` and builds its `## ✅ Proof of done` section from the ledger evidence and the published proof links |
-| `ai-proof` | `dir` prints the folder where the agent saves screenshots, recordings and reports; `publish` pushes them to the repo's `ai-proof` branch and writes the links for the PR body |
+| `ai-proof` | `dir` prints the folder where the agent saves screenshots, recordings and reports; `attach` writes the PR-body markdown and prints the `gh --attach` flags that upload them (needs gh 2.99.0); `publish` is the fallback for an older gh and pushes them to the repo's `ai-proof` branch |
 | `ai-audit` | Audits a branch's commits and a PR body for tool credit and identity |
 | `ai-delegate`, `ai-fanout` | Parallel and batch runs (section 5) |
 

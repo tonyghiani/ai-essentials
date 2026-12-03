@@ -5,8 +5,8 @@
  * template (no summary heading, something above it, no proof of done).
  *
  * A description without a proof section gets one built from what the run
- * recorded: the evidence on the passed ledger tasks and proof.md, the links
- * `ai-proof publish` wrote. A description that carries its own section keeps it,
+ * recorded: the evidence on the passed ledger tasks and proof.md, the markdown
+ * `ai-proof attach` (or publish) wrote. A description that carries its own section keeps it,
  * which is how a change with nothing to run says why in one sentence.
  *
  *   node scripts/work/pr_body.mjs [--cwd <dir>] [--description <file>] [--out <file>]

@@ -15,7 +15,7 @@ alwaysApply: true
 
 ## Proof goes on the PR
 
-Evidence that stays in the chat does not reach the reviewer. Every PR you open carries a `## ✅ Proof of done` section: the commands and results above, screenshots or a recording when the change is observable, or one sentence on why nothing applies. Save the files with `ai-proof dir`; `open-draft-pr` publishes them and `ai-pr-body` builds the section.
+Evidence that stays in the chat does not reach the reviewer. Every PR you open carries a `## ✅ Proof of done` section: the commands and results above, screenshots or a recording when the change is observable, or one sentence on why nothing applies. Save the files with `ai-proof dir`; `open-draft-pr` uploads them with `gh --attach` and `ai-pr-body` builds the section.
 
 ## Where the commands come from
 

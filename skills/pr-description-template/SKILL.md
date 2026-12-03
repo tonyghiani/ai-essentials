@@ -62,8 +62,8 @@ Drop the `## 🧪 Testing` section entirely when there is nothing concrete for a
 - Two or three short paragraphs is the target. A one-line fix gets two or three sentences.
 
 **Proof of done**
-- Proof is what the run recorded, never what you remember: the exact verification commands with the tail of their output, the `verify-app` before and after table, and the screenshots, recordings or reports saved in the proof folder (`ai-proof dir`) and published with `ai-proof publish`.
-- Leave the section out of the description when the run recorded evidence. `ai-pr-body` builds it from the evidence on the passed ledger tasks and the links `ai-proof publish` wrote, and puts it after the summary. Write the section yourself only when no proof applies, and then write one sentence with the reason.
+- Proof is what the run recorded, never what you remember: the exact verification commands with the tail of their output, the `verify-app` before and after table, and the screenshots, recordings or reports saved in the proof folder (`ai-proof dir`) and attached by `open-draft-pr` through `ai-proof attach`.
+- Leave the section out of the description when the run recorded evidence. `ai-pr-body` builds it from the evidence on the passed ledger tasks and the `proof.md` that `ai-proof attach` wrote, and puts it after the summary. Write the section yourself only when no proof applies, and then write one sentence with the reason.
 - Name the checks you skipped and why, in the same section.
 
 **Screenshots**

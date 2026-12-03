@@ -37,13 +37,15 @@ ai-work task list || true
 
 - Working tree is clean and everything is committed.
 - The verification contract passes: `ai-verify`. Show the output.
-- The proof is published. Screenshots, recordings and reports saved while verifying sit in the folder `ai-proof dir` prints. When it has files, run:
+- The proof is staged. Screenshots, recordings and reports saved while verifying sit in the folder `ai-proof dir` prints. Run:
 
   ```bash
-  ai-proof publish
+  ai-proof attach
   ```
 
-  It pushes them to the `ai-proof` branch of the remote (one folder per work branch, never forced, your working tree untouched) and writes the markdown links to `proof.md` in the spec directory, which `ai-pr-body` puts in the PR. An empty folder is fine when the change has nothing to show: the body then carries the command evidence alone, or one sentence on why no proof applies. If the push is refused, say so in the report and go on without the links; do not push the files to the work branch instead.
+  It writes `proof.md` in the spec directory (which `ai-pr-body` puts in the PR under `## ✅ Proof of done`) and prints the `--attach '<file>#<alt>'` flags for `gh`. Images and video are uploaded by `gh` when it creates or edits the PR; a short text report is inlined as a code block. Keep the printed flags for step 5. An empty folder is fine when the change has nothing to show: the flags are empty, and the body carries the command evidence alone, or one sentence on why no proof applies.
+
+  If `ai-proof attach` says the `gh` is too old (`--attach` needs 2.99.0), tell the user to upgrade it, and until then run `ai-proof publish` instead: it pushes the files to the `ai-proof` branch of the remote (never forced) and writes linked markdown to `proof.md`. Do not push proof files to the work branch.
 - The PR body is built, not just written. Write the description with `pr-description-template` to `pr-description.md` in the spec directory (`ai-work spec-dir`), then build the body:
 
   ```bash
@@ -96,17 +98,19 @@ A resumed or retried run may have opened the PR before it stopped. Check first:
 gh pr view <branch> --json url,isDraft,state
 ```
 
-If an open PR exists for this branch, do not create another: refresh its body with `gh pr edit <branch> --body-file "<spec-dir>/pr-body.md"`, add any missing labels with `--add-label`, and report its URL. If it is no longer a draft, the user marked it ready; leave it as it is and say so. Otherwise create it:
+If an open PR exists for this branch, do not create another: refresh its body with `gh pr edit <branch> --body-file "<spec-dir>/pr-body.md"` plus the flags from step 1, add any missing labels with `--add-label`, and report its URL. If it is no longer a draft, the user marked it ready; leave it as it is and say so. Otherwise create it:
 
 ```bash
-gh pr create --draft --title "<concise title>" --body-file "<spec-dir>/pr-body.md" --label "<label>" --label "<label>"
+gh pr create --draft --title "<concise title>" --body-file "<spec-dir>/pr-body.md" --label "<label>" --label "<label>" <the --attach flags from step 1>
 ```
+
+`gh` uploads each attached file and rewrites the matching path in the body to the uploaded asset, so the images show inline and a recording plays in the PR. Check the PR afterwards: `gh pr view <branch> --json body --jq .body` must contain `github.com/user-attachments/assets/` URLs and no local `/…/proof/` paths.
 
 Add `--base <branch>` only when the repo's default base is not the intended one. The title is plain: what the change does, no prefix naming a tool.
 
 ### 6. Report
 
-Print the PR URL, the proof files published and where, the labels set and the similar PRs they came from, the audit result, and the verification evidence. Say that the PR is a draft and that marking it ready is the user's decision.
+Print the PR URL, the proof files attached (or published, on the fallback) and the check that the body shows uploaded assets, the labels set and the similar PRs they came from, the audit result, and the verification evidence. Say that the PR is a draft and that marking it ready is the user's decision.
 
 ## If something is blocked
 
@@ -117,6 +121,8 @@ A guard hook may refuse a command and print a reason. Fix the text or the comman
 - The guard reads command text. `gh pr create` without `--draft`, or `gh pr new`, is refused, and so is a body that lacks the template headings; pass the body built by `ai-pr-body` with `--body-file` rather than inline.
 - Any shell command whose text mentions a PR command or a trailer-like line (`Co-authored-by: ...`), such as a heredoc writing notes, is refused even though it opens nothing. Write such files with the editor tools.
 - `git push origin HEAD` while on a default branch is refused; push from the agent's branch by name.
-- `ai-proof publish` pushes to the remote the work branch tracks. Set `AI_PROOF_REMOTE` (or pass `--remote`) to send proof to a fork instead. The `ai-proof` branch is part of the repository, so any reviewer with access sees the images.
-- Image links use GitHub's `?raw=true` blob URL, which renders inline for a viewer who can read the repo. A recording shows as a link, because GitHub plays video inline only from its own uploads.
+- `gh --attach` needs push access to the repository you open the PR against, and uploads with your `gh auth login` token. Files over 10 MB (image) or 100 MB (video, 10 MB on a free plan) are refused by GitHub; `ai-proof attach` leaves oversize ones out and says so. GitHub Enterprise Server is not supported by it.
+- `gh pr edit --attach` without a body flag appends to the existing description. With `--body-file` it replaces the description with the file, so pass `pr-body.md` and the flags together.
+- A recording's reference must be alone in its paragraph to render as a player; `ai-proof attach` writes it that way. Do not move it into a sentence.
+- `ai-proof publish` (the fallback) pushes to the remote the work branch tracks; set `AI_PROOF_REMOTE` or pass `--remote` to use a fork. Its images render inline through GitHub's `?raw=true` blob URL, and a recording shows as a link.
 - `ai-audit` fails, not passes, when the base does not resolve. On a detached checkout pass the base commit explicitly.
