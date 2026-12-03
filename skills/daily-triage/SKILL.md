@@ -104,4 +104,5 @@ An empty queue is a valid report: say so in the summary line and stop.
 - Search results stop at `--limit`. If one returns exactly the limit, say the list may be truncated in that item's line.
 - A PR that appears both as a review request and in `gh status` is one item. Deduplicate by URL.
 - `gh run view --log-failed` can be thousands of lines. Read only far enough to find the first real error, and only when the verdict depends on it.
+- Related items are one item for delegation. When several PRs or issues share a cause (the same failing check across PRs, a burst of reports about one screen), write one `delegate` line that names all the URLs, or mark them `you` and say they share a cause. One line per item duplicates work and hides the pattern. The report is the only buffer you have (nothing else is writable), so state the shared cause in the "Why today" line.
 - Never mark something `delegate` to make the report look productive. A wrong `delegate` costs the user a wasted run and a draft PR to close; `you` costs them a minute.

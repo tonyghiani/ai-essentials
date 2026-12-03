@@ -125,4 +125,5 @@ Propose the destination with each theme in step 4. Never write a hook, deny rule
 - Never write a memory that contradicts an existing one without explicitly proposing to supersede it.
 - Never store secrets, tokens, or file contents from the log.
 - Word proposed rules and memories plainly, with the reason beside them. No `IMPORTANT`, capitals or exclamation marks: current models over-apply shouted rules, which costs extra tool calls and worse results. A rule that must never be broken goes to a hook or deny rule, not louder prose.
+- When the destination is an edit to a skill, propose the workflow step and its reason, not exact commands, flags or scripts the model would pick correctly itself. Current models need the process, and implementation detail in a skill goes stale on the next model upgrade. Keep a command only when getting it wrong has a cost the model cannot see (a destructive flag, a required order).
 - If a "correction" was actually the assistant being wrong once (not a standing preference), skip it. Memory is for durable facts.
