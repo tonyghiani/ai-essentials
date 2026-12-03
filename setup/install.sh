@@ -37,6 +37,7 @@ install_core() {
   _safe_link "$repo/scripts/work/proof.mjs"         "$HOME/.local/bin/ai-proof"
   _safe_link "$repo/scripts/guard/audit_branch.mjs" "$HOME/.local/bin/ai-audit"
   _safe_link "$repo/scripts/checkup/checkup.mjs"    "$HOME/.local/bin/ai-checkup"
+  _safe_link "$repo/scripts/holdout/cli.mjs"        "$HOME/.local/bin/ai-holdout"
   case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
     *) warn "$HOME/.local/bin is not on your PATH; add it so the ai-* commands work." ;;

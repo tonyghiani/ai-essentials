@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseScenarios } from './store.mjs';
+
+describe('parseScenarios', () => {
+  it('returns each scenario id with the requirement ids it covers, skipping headings that are not scenarios', () => {
+    const markdown = [
+      '# Holdout',
+      '## S1 Empty rule skips the step',
+      '- covers: R1, E2',
+      '- then: no error is logged',
+      '## Notes for the judge',
+      '- covers: R9',
+      '## S2 Unknown rule',
+      '- covers: E3',
+      '## S3 No covers line',
+    ].join('\n');
+
+    assert.deepEqual(parseScenarios(markdown), [
+      { id: 'S1', covers: ['R1', 'E2'] },
+      { id: 'S2', covers: ['E3'] },
+      { id: 'S3', covers: [] },
+    ]);
+  });
+});

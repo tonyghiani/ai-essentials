@@ -60,6 +60,7 @@ export function checkLinks(home) {
     [join(home, '.local', 'bin', 'ai-proof'), join(REPO, 'scripts', 'work', 'proof.mjs')],
     [join(home, '.local', 'bin', 'ai-audit'), join(REPO, 'scripts', 'guard', 'audit_branch.mjs')],
     [join(home, '.local', 'bin', 'ai-checkup'), join(REPO, 'scripts', 'checkup', 'checkup.mjs')],
+    [join(home, '.local', 'bin', 'ai-holdout'), join(REPO, 'scripts', 'holdout', 'cli.mjs')],
     [join(home, '.claude', 'skills'), join(REPO, 'skills')],
     [join(home, '.claude', 'hooks'), join(REPO, 'claude', 'hooks')],
     [join(home, '.claude', 'CLAUDE.md'), join(REPO, 'claude', 'CLAUDE.md')],
