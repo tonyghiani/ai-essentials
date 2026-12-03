@@ -47,22 +47,40 @@ export function authorKind(user, self) {
  * when the code stayed and the user replied in its thread. Anything else was
  * left unanswered. `position` is no signal: GitHub reports it as 1 throughout.
  *
+ * @param {IReviewComment[]} reviewComments
+ * @param {string} self
+ * @returns {{ comment: IReviewComment, reply: string | null, outcome: 'accepted' | 'pushed-back' | 'unanswered' }[]}
+ */
+function botOutcomes(reviewComments, self) {
+  const replies = new Map(
+    reviewComments
+      .filter((comment) => authorKind(comment.user, self) === 'self' && comment.in_reply_to_id !== undefined && comment.in_reply_to_id !== null)
+      .map((comment) => [comment.in_reply_to_id, comment.body ?? '']),
+  );
+  return reviewComments
+    .filter((comment) => authorKind(comment.user, self) === 'bot')
+    .map((comment) => ({
+      comment,
+      reply: replies.get(comment.id) ?? null,
+      outcome: comment.line === null ? 'accepted' : replies.has(comment.id) ? 'pushed-back' : 'unanswered',
+    }));
+}
+
+/**
  * @param {{ pr: Pick<IPullRequest, 'createdAt' | 'mergedAt' | 'commits'>, reviewComments: IReviewComment[], self: string }} input
  * @returns {IMeasures}
  */
 export function measurePr({ pr, reviewComments, self }) {
   const opened = Date.parse(pr.createdAt);
-  const byKind = (kind) => reviewComments.filter((comment) => authorKind(comment.user, self) === kind);
-  const repliedTo = new Set(byKind('self').map((comment) => comment.in_reply_to_id).filter((id) => id !== undefined && id !== null));
-  const bot = byKind('bot');
+  const outcomes = botOutcomes(reviewComments, self).map((entry) => entry.outcome);
   return {
     commitsAfterOpen: pr.commits.filter((commit) => Date.parse(commit.committedDate) > opened).length,
     bot: {
-      total: bot.length,
-      accepted: bot.filter((comment) => comment.line === null).length,
-      pushedBack: bot.filter((comment) => comment.line !== null && repliedTo.has(comment.id)).length,
+      total: outcomes.length,
+      accepted: outcomes.filter((outcome) => outcome === 'accepted').length,
+      pushedBack: outcomes.filter((outcome) => outcome === 'pushed-back').length,
     },
-    humanInline: byKind('human').length,
+    humanInline: reviewComments.filter((comment) => authorKind(comment.user, self) === 'human').length,
     openToMergeDays: pr.mergedAt === null ? null : Math.round(((Date.parse(pr.mergedAt) - opened) / DAY_MS) * 10) / 10,
   };
 }
@@ -90,6 +108,26 @@ export function findFollowUp(merged, later, windowDays = FOLLOW_UP_WINDOW_DAYS) 
     .filter((pr) => isRevert(pr.title) || (/\bfix/i.test(pr.title) && pr.files.some((file) => files.has(file.path))))
     .sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt))[0];
   return hit?.number ?? null;
+}
+
+/**
+ * One line per review-bot comment, for the memory-distill skill to group into
+ * recurring classes, with the same outcome `measurePr` counts.
+ *
+ * @param {{ repo: string, number: number, reviewComments: IReviewComment[], self: string }} input
+ */
+export function botCommentRecords({ repo, number, reviewComments, self }) {
+  return botOutcomes(reviewComments, self).map(({ comment, reply, outcome }) => ({
+    repo,
+    pr: number,
+    url: comment.html_url ?? null,
+    bot: comment.user.login,
+    path: comment.path ?? null,
+    at: comment.created_at,
+    body: comment.body ?? '',
+    reply,
+    outcome,
+  }));
 }
 
 /**
@@ -208,10 +246,17 @@ export function collectPrs(root) {
  */
 export function lineReport({ root, self }) {
   const { repos, agent, baseline, all, cutoff, errors } = collectPrs(root);
+  const agentNumbers = new Set(agent.map((pr) => `${pr.repo}#${pr.number}`));
+  const registryHas = (pr) => agentNumbers.has(`${pr.repo}#${pr.number}`);
+  /** @type {ReturnType<typeof botCommentRecords>} */
+  const botComments = [];
   const measure = (pr) => {
     const fetched = fetchReviewComments(pr.repo, pr.number);
     if (!fetched.ok) {
       errors.push(fetched.error);
+    }
+    if (fetched.ok && registryHas(pr)) {
+      botComments.push(...botCommentRecords({ repo: pr.repo, number: pr.number, reviewComments: fetched.comments, self }));
     }
     return {
       repo: pr.repo,
@@ -232,6 +277,7 @@ export function lineReport({ root, self }) {
     summary: { agent: summarise(agentRows), baseline: summarise(baselineRows) },
     trend: trend(agentRows),
     agent: agentRows,
+    botComments,
     errors,
   };
 }

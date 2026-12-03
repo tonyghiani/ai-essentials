@@ -13,7 +13,8 @@
  *   lesson --source <s> --route <r> --text <t> [--ref <url>]  record a lesson from a review comment or a failure
  *   task add <id> <title> | task pass <id> --evidence <text> | task list
  *                                                the branch's task ledger (see tasks.mjs)
- *   line [--json] [--cwd <dir>]                  how the agent's PRs in this repo fared once open (see line.mjs)
+ *   line [--json] [--bot-comments] [--cwd <dir>] how the agent's PRs in this repo fared once open (see line.mjs);
+ *                                                --bot-comments also writes every review-bot comment to bot-comments.jsonl
  *
  * All output is JSON or a bare path so a skill can parse it.
  */
@@ -173,8 +174,13 @@ switch (command) {
     if (root === null || self === undefined) {
       fail('line needs a git repository and a gh login');
     }
-    const report = lineReport({ root, self });
+    const { botComments, ...report } = lineReport({ root, self });
     process.stdout.write(process.argv.includes('--json') ? `${JSON.stringify(report, null, 2)}\n` : formatReport(report));
+    if (process.argv.includes('--bot-comments')) {
+      const path = statePath('bot-comments.jsonl');
+      writeFileSync(path, botComments.map((entry) => JSON.stringify(entry)).join('\n') + (botComments.length > 0 ? '\n' : ''), 'utf8');
+      process.stderr.write(`${botComments.length} bot comments written to ${path}\n`);
+    }
     break;
   }
   default:

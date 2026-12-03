@@ -177,6 +177,8 @@ A comment a reviewer had to write on a PR the agent opened is an automation fail
 ai-work lesson --source pr-comment --route <route> --text "<one-sentence lesson>" --ref <comment html_url>
 ```
 
+When the comment's author is a bot (a GitHub `Bot` account, or a login ending in `[bot]`), use `--source bot` instead of `--source pr-comment`: memory-distill weighs a review bot's classes separately from a person's.
+
 The text states the general rule, not the fix: "Validate route params with the shared schema, not inline checks", not "Fixed the check in handler.ts". Skip comments that teach nothing general, such as a typo in this PR. If `ai-work` is not found, say so and skip the recording; the triage still stands.
 
 Pick the route by how the rule behaves:
