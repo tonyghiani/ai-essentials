@@ -81,7 +81,7 @@ Behaviour and edge cases, not the happy path. The cases that earn their keep:
 - Never pick an integration or end-to-end test where a unit test fails for the same reason.
 - Never write a test that asserts implementation detail so it passes.
 - Never delete, skip, or comment out a test to get green. Fix the code.
-- Never leave a test that would pass with the implementation deleted.
+- Never leave a test that would pass with the implementation deleted. For each guard, remove it and watch the test fail. A test that asserts something is excluded or ordered first asserts that the thing exists or the field is present, or it passes on an empty result. A test double that emulates a query or store applies every filter that carries behaviour, or dropping that filter leaves the suite green.
 - No `@ts-expect-error` in tests to dodge a type problem the fake should solve.
 
 ## Report

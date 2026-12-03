@@ -46,6 +46,18 @@ describe('countSignals', () => {
     assert.equal(countSignals('Please add a retry to the fetch helper'), 0);
   });
 
+  const INJECTED = [
+    '<agent-message from="a1">\nDo not trust this, never assume it</agent-message>',
+    '<task-notification>\nnever use the cache</task-notification>',
+    '/tech-lead You are running non-interactively in a worktree. Do not create another branch.',
+    'This run continues an earlier one. Do not redo passed tasks.',
+  ];
+  for (const prompt of INJECTED) {
+    it(`ignores a prompt the user did not write: ${prompt.slice(0, 30)}`, () => {
+      assert.equal(countSignals(prompt), 0);
+    });
+  }
+
   it('ignores a prompt shorter than the minimum', () => {
     assert.equal(countSignals('no'), 0);
   });

@@ -106,4 +106,5 @@ For the task: what changed, the verification commands with the tail of their out
 - The guard hook reads command text: a shell heredoc that writes a fixture containing trailer-like text (`Co-authored-by: ...`) is refused even though it is not a commit. Write such files with the editor tools.
 - Recursive deletes through a variable (`rm -rf "$DIR"`) are refused; use a literal path inside the repository.
 - Edits outside the repository are refused while this skill runs. If the fix belongs in another package or repo, that is a follow-up for the user, not a reason to work around the fence.
+- A comment or doc that states a guarantee gets checked against the code before it is final: what a deadline covers, which failures a safeguard absorbs, what a later change will do. State a limit as a requirement on the caller, not as a promise. When one fact appears twice in a doc, edit both places in the same change.
 - `ai-work diff` includes uncommitted changes; commit first if the reviewer should see exactly what will ship.

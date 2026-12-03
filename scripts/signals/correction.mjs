@@ -32,11 +32,23 @@ export const SIGNALS = [
 ];
 
 /**
+ * Prompts the harness or a delegating script injects. They reach the prompt-submit hook
+ * like typed input and often contain "do not", but the user did not write them.
+ */
+const NOT_FROM_THE_USER = [
+  /^\s*<(agent-message|task-notification|cross-session-message|system-reminder)\b/,
+  /^\s*(\/tech-lead\s+)?(You are running non-interactively|This run continues an earlier one)/,
+];
+
+/**
  * @param {string} prompt
  * @returns {number} How many correction markers the prompt matches.
  */
 export function countSignals(prompt) {
-  return prompt.length < MIN_PROMPT_CHARS ? 0 : SIGNALS.filter((signal) => signal.test(prompt)).length;
+  if (prompt.length < MIN_PROMPT_CHARS || NOT_FROM_THE_USER.some((pattern) => pattern.test(prompt))) {
+    return 0;
+  }
+  return SIGNALS.filter((signal) => signal.test(prompt)).length;
 }
 
 /**

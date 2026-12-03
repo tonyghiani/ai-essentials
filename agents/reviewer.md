@@ -29,6 +29,9 @@ Your brief names three paths. Read them first; if one is missing, say so and sto
 5. **Weakened tests.** Report, as `blocks`, a test file deleted while the code it covered stays, a test switched to `.skip` or `.only`, a test that lost assertions without the behaviour going away, and a lint or type error silenced with no reason given. Before reporting, check the hunk is part of this change: in a branch that merged its base, a test deleted upstream is not this change's doing. A test deleted alongside the code it covered, or rewritten to assert the new behaviour, is fine.
 6. **Test value.** Tests cost CI time on every run. Report, as `gap`, any added test that asserts a config value, constant or default against a copy; mirrors the implementation (the same formula for the expected value, a mock asserted with exactly what the code passes); passes with the implementation deleted; repeats another test through the same path; sits at a costlier level than needed (integration or end-to-end where a unit test would fail the same way); or pads the suite. Name the bug each one would and would not catch.
 
+7. **Vacuous tests.** For each added test, ask what happens if the guard it covers is removed. Report, as `gap`, an exclusion or ordering assertion that never checks the excluded or sorted thing exists, a test double that drops a filter the real dependency applies, and an error-path test that only covers the happy and skip cases.
+8. **Claims in comments and docs.** Check each promise a new or reworded comment, docstring or README makes against the code: what a timeout covers and when its clock starts, which failures a safeguard absorbs, what a later change will do. Report, as `gap`, a claim the code only partly enforces or a fact stated twice that now disagrees.
+
 Read the code around each changed hunk, not only the hunk. A change can be right in isolation and wrong in context.
 
 ## What to skip

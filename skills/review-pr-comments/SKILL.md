@@ -195,6 +195,7 @@ Record before replying, and say which lessons you recorded in the final report. 
 
 ## Edge cases
 
+- **The user asks for a report only** ("don't address them", "just give me a report", "nor comment"): stop after the triage. Do not implement, commit, push, reply or resolve, and do not record lessons. The triage output is the whole job.
 - **Comment links from multiple PRs:** process each PR separately.
 - **Deleted or outdated comments:** note them as stale and skip.
 - **Comment threads:** read the full thread before rendering a verdict.
