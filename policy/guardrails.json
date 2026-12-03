@@ -1,6 +1,8 @@
 {
   "//": "Tool-neutral source for what an agent may not do and what needs approval. scripts/guardrails/render.mjs turns it into Claude permissions, Codex rules and Cursor permissions; its --check mode fails when a reference file drifts. Commands are argv prefixes, never shell strings. The guard hook (scripts/guard) enforces the git and gh parts in every tool; permissions are the first layer, the hook the second.",
   "denyRead": ["**/.env", "**/.env.*", "**/*.pem", "**/*.p12", "**/id_rsa*", "**/id_ed25519*", "**/.aws/credentials", "**/.ssh/**"],
+  "//hidden": "Directories under the home directory that no agent session may read or change. The processes that need them (ai-holdout) start Claude without user settings, so these rules do not bind them.",
+  "hidden": ["~/.ai-essentials/holdout"],
   "forbidden": [
     ["git", "push", "--force"],
     ["git", "push", "-f"],
@@ -29,6 +31,11 @@
       "id": "rm-root-or-home",
       "regex": "\\brm\\s+(-[a-zA-Z]*[rR][a-zA-Z]*\\s+)*(-[a-zA-Z]*f[a-zA-Z]*\\s+)*(/|~|\\$HOME)(\\s|$)",
       "reason": "Deleting the filesystem root or the home directory is never part of a task."
+    },
+    {
+      "id": "holdout-hidden",
+      "regex": "\\.ai-essentials/holdout\\b",
+      "reason": "Holdout scenarios are hidden from the agent that implements the change; only the ai-holdout command reads them. Ask the user if you need to know what they check."
     },
     {
       "id": "pipe-to-shell",

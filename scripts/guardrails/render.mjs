@@ -21,14 +21,14 @@
  * anchored at the project root, though, so ~/.ssh stayed readable; the sandbox
  * block repeats each one under the home directory.
  *
- * @typedef {{ denyRead: string[], forbidden: string[][], ask: string[][], allow: { claude: string[] } }} IGuardrails
+ * @typedef {{ denyRead: string[], hidden?: string[], forbidden: string[][], ask: string[][], allow: { claude: string[] } }} IGuardrails
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoHome } from '../lib/paths.mjs';
-import { DEFAULT_ALLOWED_DOMAINS, DEFAULT_ALLOW_WRITE, UNSANDBOXED_COMMANDS } from '../work/sandbox_settings.mjs';
+import { DEFAULT_ALLOWED_DOMAINS, DEFAULT_ALLOW_WRITE, UNSANDBOXED_COMMANDS, hiddenDenyRules } from '../work/sandbox_settings.mjs';
 
 /** @returns {IGuardrails} */
 export function loadGuardrails() {
@@ -46,7 +46,7 @@ export function claudePermissions(guardrails) {
   return {
     allow: guardrails.allow.claude,
     ask: guardrails.ask.map(bashRule),
-    deny: [...guardrails.denyRead.map((glob) => `Read(${glob})`), ...guardrails.forbidden.map(bashRule)],
+    deny: [...guardrails.denyRead.map((glob) => `Read(${glob})`), ...hiddenDenyRules(guardrails.hidden ?? []), ...guardrails.forbidden.map(bashRule)],
   };
 }
 
@@ -64,7 +64,7 @@ export function claudeSandbox(guardrails) {
     autoAllowBashIfSandboxed: true,
     excludedCommands: UNSANDBOXED_COMMANDS,
     network: { allowedDomains: [...DEFAULT_ALLOWED_DOMAINS, 'localhost', '127.0.0.1'], allowLocalBinding: true },
-    filesystem: { allowWrite: DEFAULT_ALLOW_WRITE, denyRead: guardrails.denyRead.map((glob) => `~/${glob}`) },
+    filesystem: { allowWrite: DEFAULT_ALLOW_WRITE, denyRead: [...guardrails.denyRead.map((glob) => `~/${glob}`), ...(guardrails.hidden ?? [])] },
   };
 }
 
@@ -79,6 +79,7 @@ export function cursorPermissions(guardrails) {
     deny: [
       ...guardrails.denyRead.map((glob) => `Read(${glob})`),
       ...guardrails.denyRead.map((glob) => `Write(${glob})`),
+      ...(guardrails.hidden ?? []).flatMap((path) => [`Read(${path}/**)`, `Write(${path}/**)`]),
       ...singleWord.map(([command]) => `Shell(${command})`),
     ],
   };

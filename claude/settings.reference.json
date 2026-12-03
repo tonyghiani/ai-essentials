@@ -53,6 +53,8 @@
       "Read(**/id_ed25519*)",
       "Read(**/.aws/credentials)",
       "Read(**/.ssh/**)",
+      "Read(~/.ai-essentials/holdout/**)",
+      "Edit(~/.ai-essentials/holdout/**)",
       "Bash(git push --force *)",
       "Bash(git push -f *)",
       "Bash(gh pr merge *)",
@@ -192,7 +194,8 @@
         "~/**/id_rsa*",
         "~/**/id_ed25519*",
         "~/**/.aws/credentials",
-        "~/**/.ssh/**"
+        "~/**/.ssh/**",
+        "~/.ai-essentials/holdout"
       ]
     }
   }

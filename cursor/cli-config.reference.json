@@ -23,6 +23,8 @@
       "Write(**/id_ed25519*)",
       "Write(**/.aws/credentials)",
       "Write(**/.ssh/**)",
+      "Read(~/.ai-essentials/holdout/**)",
+      "Write(~/.ai-essentials/holdout/**)",
       "Shell(sudo)"
     ]
   }

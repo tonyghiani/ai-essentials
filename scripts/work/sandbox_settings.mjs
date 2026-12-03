@@ -20,9 +20,10 @@
  * commit in a worktree went through.
  */
 
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { repoHome } from '../lib/paths.mjs';
 
 /** GitHub for gh and git over HTTPS, the npm and yarn registries for installs. */
 export const DEFAULT_ALLOWED_DOMAINS = [
@@ -43,6 +44,19 @@ export const DEFAULT_ALLOW_WRITE = ['~/.npm', '~/.cache'];
  * is the layer that checks them.
  */
 export const UNSANDBOXED_COMMANDS = ['gh *', 'git push *', 'git fetch *', 'git pull *'];
+
+/** @returns {string[]} Home-relative directories no agent session may read or change (`hidden` in policy/guardrails.json). */
+export function hiddenPaths() {
+  return JSON.parse(readFileSync(join(repoHome(), 'policy', 'guardrails.json'), 'utf8')).hidden ?? [];
+}
+
+/**
+ * @param {string[]} paths Home-relative directories from `hiddenPaths()`.
+ * @returns {string[]} Claude permission deny rules covering every file below them.
+ */
+export function hiddenDenyRules(paths) {
+  return paths.flatMap((path) => [`Read(${path}/**)`, `Edit(${path}/**)`]);
+}
 
 /** What a finished run must show, per ai-delegate mode. */
 const FINISHED_EVIDENCE = {
@@ -72,6 +86,8 @@ export function doneWhenPrompt(mode) {
  */
 export function runSettings({ doneWhen, sandbox = true, ...sandboxOptions }) {
   return {
+    // The implementing agent never sees holdout scenarios, sandboxed or not.
+    permissions: { deny: hiddenDenyRules(hiddenPaths()) },
     ...(sandbox ? sandboxSettings(sandboxOptions) : {}),
     ...(doneWhen === undefined
       ? {}
@@ -99,7 +115,7 @@ export function sandboxSettings({ gitDir, stateDir, allowDomains = [], allowWrit
         allowLocalBinding: true,
       },
       // A commit in a worktree writes objects into the main repository's git directory.
-      filesystem: { allowWrite: [...new Set([gitDir, stateDir, ...DEFAULT_ALLOW_WRITE, ...allowWrite])] },
+      filesystem: { allowWrite: [...new Set([gitDir, stateDir, ...DEFAULT_ALLOW_WRITE, ...allowWrite])], denyRead: hiddenPaths() },
     },
   };
 }
