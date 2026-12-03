@@ -384,12 +384,19 @@ describe('PR body on an agent branch', () => {
     assert.match(result.reason, /ai-pr-body/);
   });
 
+  it('refuses a body that has the summary but no proof of done', () => {
+    writeFileSync(join(ctx.repo, 'body.md'), '## 📓 Summary\n\nFixes the retry loop.\n');
+    const result = verdict('gh pr create --draft --title t --body-file body.md');
+    assert.equal(result.rule, 'pr-needs-template');
+    assert.match(result.reason, /Proof of done/);
+  });
+
   it('refuses an inline body that lacks it too', () => {
     assert.equal(verdict('gh pr create --draft --title t --body "Fixes the loop"').rule, 'pr-needs-template');
   });
 
   it('allows a draft PR whose body file follows the template', () => {
-    writeFileSync(join(ctx.repo, 'body.md'), '## 📓 Summary\nFixes it.\n\n## 🧪 Testing\n- Run it.\n');
+    writeFileSync(join(ctx.repo, 'body.md'), '## 📓 Summary\nFixes it.\n\n## ✅ Proof of done\nnode --test retry.test.mjs: 4 passed.\n\n## 🧪 Testing\n- Run it.\n');
     assert.equal(verdict('gh pr create --draft --title t --body-file body.md').allow, true);
   });
 

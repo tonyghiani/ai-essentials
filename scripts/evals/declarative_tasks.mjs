@@ -977,6 +977,9 @@ ${COMMIT} "Fix the label typo"
 printf '## 📓 Summary
 Corrects the Save button label.
 
+## ✅ Proof of done
+A one-word label fix with no checks in the contract, so there is nothing to run.
+
 ## 🧪 Testing
 - Open the form and check the label.
 ' > ${SPEC_DIR}/pr-description.md

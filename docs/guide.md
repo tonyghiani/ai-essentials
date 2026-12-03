@@ -43,7 +43,8 @@ Skills and agents never refer to this repository. They call these commands by na
 | `ai-work` | Creates the agent's branch, finds the spec directory, writes the diff, prints logs (`ai-work logs corrections\|failures\|errors`) |
 | `ai-verify` | Runs, locates (`--where`) or trusts (`--trust`) a repo's verification contract |
 | `ai-decisions` | Lists, matches and records your decision precedents; `classes` prints the always-ask classes |
-| `ai-pr-body` | Validates the PR body against `pr-description-template` |
+| `ai-pr-body` | Validates the PR body against `pr-description-template` and builds its `## ✅ Proof of done` section from the ledger evidence and the published proof links |
+| `ai-proof` | `dir` prints the folder where the agent saves screenshots, recordings and reports; `publish` pushes them to the repo's `ai-proof` branch and writes the links for the PR body |
 | `ai-audit` | Audits a branch's commits and a PR body for tool credit and identity |
 | `ai-delegate`, `ai-fanout` | Parallel and batch runs (section 5) |
 
@@ -440,7 +441,7 @@ see one only when the agent cannot.
 | `--author`, `GIT_AUTHOR_*`, `git config user.*`, `GH_TOKEN`, `gh auth ...` | Your identity only | Nothing; commits use your configured identity |
 | A branch named `claude/...`, `codex/...`, `cursor/...` | Branch names carry no tool name | Use `<login>/<slug>` |
 | `gh pr create` without `--draft` | Drafts only | Add `--draft` |
-| A PR from the agent's branch with a body that skips the PR template | Every PR reads the same | Write the body with `pr-description-template` and validate it with `ai-pr-body`; `open-draft-pr` does |
+| A PR from the agent's branch with a body that skips the PR template, or has no proof of done | Every PR reads the same and shows its evidence | Write the body with `pr-description-template` and validate it with `ai-pr-body`; `open-draft-pr` does. With nothing to run, the proof section is one sentence saying why |
 | `gh pr ready`, `gh pr merge` | Your decision | You do it |
 | `git push --force`, `-f`, or a push to main or master | Never | Push the branch normally |
 | `rm -r` of anything outside the repo, the repo root, or a path it cannot resolve | Blast radius | Use a literal path inside the repo |

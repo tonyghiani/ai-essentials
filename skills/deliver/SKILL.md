@@ -65,7 +65,7 @@ ai-verify
 
 Fix failures at the cause. Never delete, skip or loosen a check. Keep the command and output: they are the evidence you report. If the same failure comes back three times, stop and report it.
 
-Then prove the behaviour, not just the checks: when the task changes anything a user, a caller or the running app can observe, run `verify-app`. It reuses an instance that is already running, compares against a baseline checkout when one is up, and returns a before and after table. Unit tests passing is not this step. Skip it only for changes with no runtime behaviour (docs, config read nowhere yet, a pure refactor whose tests cover the paths) and say so.
+Then prove the behaviour, not just the checks: when the task changes anything a user, a caller or the running app can observe, run `verify-app`. It reuses an instance that is already running, compares against a baseline checkout when one is up, and returns a before and after table. Unit tests passing is not this step. The screenshots, recordings and command output it saves go to the proof folder (`ai-proof dir`); `open-draft-pr` publishes them and the PR carries them under `## ✅ Proof of done`. Skip it only for changes with no runtime behaviour (docs, config read nowhere yet, a pure refactor whose tests cover the paths) and say so.
 
 If the first working version is clumsy (much larger than the task needs, special cases stacked on special cases), say so, revert to the branch's last good commit, and implement it again with what you learned. A second clean attempt is cheaper than reviewing a messy one.
 
@@ -95,11 +95,11 @@ Fix every `blocks` and `gap` finding and every violation, then re-run step 3. At
 - Working tree clean, everything committed on the branch.
 - No stray files, debug output or commented-out code.
 - Run `ai-audit`; it must print `clean`.
-- Mark the task: `ai-work task pass <id> --evidence "<the commands from steps 3 and 5, and what they showed>"`. In an unattended run the Stop hook will not let the run end while a task is open.
+- Mark the task: `ai-work task pass <id> --evidence "<the commands from steps 3 and 5, and what they showed>"`. This text becomes the evidence in the PR's proof section, so write it for a reviewer: the exact commands and their result lines. In an unattended run the Stop hook will not let the run end while a task is open.
 
 ## Report
 
-For the task: what changed, the verification commands with the tail of their output, the `verify-app` table, the reviewer and convention-checker results, the implementation notes, anything skipped and why, and follow-ups noticed but not done.
+For the task: what changed, the proof files saved (or why there are none), the verification commands with the tail of their output, the `verify-app` table, the reviewer and convention-checker results, the implementation notes, anything skipped and why, and follow-ups noticed but not done.
 
 ## Gotchas
 

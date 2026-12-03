@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 /**
  * Validate and stage the body of a draft PR. The body is the description written
- * with the pr-description-template skill, unchanged; this refuses one that drifted
- * from the template (no summary heading, or something above it).
+ * with the pr-description-template skill; this refuses one that drifted from the
+ * template (no summary heading, something above it, no proof of done).
+ *
+ * A description without a proof section gets one built from what the run
+ * recorded: the evidence on the passed ledger tasks and proof.md, the links
+ * `ai-proof publish` wrote. A description that carries its own section keeps it,
+ * which is how a change with nothing to run says why in one sentence.
  *
  *   node scripts/work/pr_body.mjs [--cwd <dir>] [--description <file>] [--out <file>]
  *   node scripts/work/pr_body.mjs --check <file>
@@ -21,9 +26,31 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { repoRoot } from '../lib/repo.mjs';
 import { currentBranch, specDir } from './branches.mjs';
+import { proofMarkdownPath } from './proof.mjs';
+import { readLedger } from './tasks.mjs';
 
-/** Headings the pr-description-template skill requires, icons included. Testing is optional and not checked. */
-export const TEMPLATE_HEADINGS = ['## 📓 Summary'];
+const SUMMARY = '## 📓 Summary';
+const PROOF = '## ✅ Proof of done';
+
+/** Headings the pr-description-template skill requires, icons included. Screenshots and testing are optional and not checked. */
+export const TEMPLATE_HEADINGS = [SUMMARY, PROOF];
+
+/** A section body that says nothing, such as "N/A": the reason proof does not apply is the content. */
+const PLACEHOLDER = /^(n\/?a|none|tbd|todo|-|\.\.\.)\.?$/i;
+
+/**
+ * @param {string[]} lines Trimmed lines of the description.
+ * @returns {string | null} The text under the proof heading, or null without the heading.
+ */
+function proofSection(lines) {
+  const start = lines.indexOf(PROOF);
+  if (start === -1) {
+    return null;
+  }
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith('## '));
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n').trim();
+}
 
 /**
  * @param {string} text
@@ -32,11 +59,48 @@ export const TEMPLATE_HEADINGS = ['## 📓 Summary'];
 export function templateProblems(text) {
   const lines = text.split('\n').map((line) => line.trim());
   const firstLine = lines.find((line) => line !== '') ?? '';
-  const [summary] = TEMPLATE_HEADINGS;
-  if (firstLine === summary) {
-    return [];
+  /** @type {string[]} */
+  const problems = [];
+  if (firstLine !== SUMMARY) {
+    problems.push(lines.includes(SUMMARY) ? `"${SUMMARY}" as the first line` : `"${SUMMARY}"`);
   }
-  return [lines.includes(summary) ? `"${summary}" as the first line` : `"${summary}"`];
+  const proof = proofSection(lines);
+  if (proof === null) {
+    problems.push(`"${PROOF}"`);
+  } else if (proof === '' || PLACEHOLDER.test(proof)) {
+    problems.push(`text under "${PROOF}" (the evidence, or one sentence on why no proof applies)`);
+  }
+  return problems;
+}
+
+/**
+ * Build the proof section from the run's records and put it after the summary,
+ * before the first other section. A description that already has the heading is
+ * returned as written.
+ *
+ * @param {string} description
+ * @param {{ tasks: Array<{ title: string, evidence: string | null, passes: boolean }>, media: string }} records
+ * @returns {string} The description, with a proof section when there was something to build it from.
+ */
+export function withProof(description, { tasks, media }) {
+  if (description.split('\n').some((line) => line.trim() === PROOF)) {
+    return description;
+  }
+  const evidence = tasks
+    .filter((task) => task.passes && task.evidence !== null)
+    .map((task) => `**${task.title}**\n\n\`\`\`\`text\n${task.evidence}\n\`\`\`\``);
+  const parts = [...evidence, media.trim()].filter((part) => part !== '');
+  if (parts.length === 0) {
+    return description;
+  }
+  const section = `${PROOF}\n${parts.join('\n\n')}\n`;
+  const lines = description.trimEnd().split('\n');
+  const summaryAt = lines.findIndex((line) => line.trim() === SUMMARY);
+  const next = lines.findIndex((line, index) => index > summaryAt && line.startsWith('## '));
+  if (summaryAt === -1 || next === -1) {
+    return `${description.trimEnd()}\n\n${section}`;
+  }
+  return `${lines.slice(0, next).join('\n')}\n\n${section}\n${lines.slice(next).join('\n')}\n`;
 }
 
 /**
@@ -78,7 +142,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
     process.stderr.write(`No description at ${descriptionFile}. Write it with the pr-description-template skill first.\n`);
     process.exit(1);
   }
-  const description = readFileSync(descriptionFile, 'utf8');
+  const media = existsSync(proofMarkdownPath(dir)) ? readFileSync(proofMarkdownPath(dir), 'utf8') : '';
+  const description = withProof(readFileSync(descriptionFile, 'utf8'), { tasks: readLedger(dir).tasks, media });
   const problems = templateProblems(description);
   if (problems.length > 0) {
     process.stderr.write(`${descriptionFile} does not follow the pr-description-template: missing ${problems.join(', ')}.\n`);

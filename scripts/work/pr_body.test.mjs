@@ -6,10 +6,13 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createBranch } from './branches.mjs';
-import { templateProblems } from './pr_body.mjs';
+import { templateProblems, withProof } from './pr_body.mjs';
+import { addTask, passTask } from './tasks.mjs';
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), 'pr_body.mjs');
-const DESCRIPTION = '## 📓 Summary\nBacks off between attempts.\n\n## 🧪 Testing\n- Run the executor against a failing endpoint.\n';
+const DESCRIPTION =
+  '## 📓 Summary\nBacks off between attempts.\n\n## ✅ Proof of done\nnode --test retry.test.mjs: 4 passed.\n\n## 🧪 Testing\n- Run the executor against a failing endpoint.\n';
+const PROOF = '## ✅ Proof of done';
 
 describe('templateProblems', () => {
   it('accepts a body that follows the template', () => {
@@ -17,15 +20,53 @@ describe('templateProblems', () => {
   });
 
   it('reports a heading written without its icon', () => {
-    assert.deepEqual(templateProblems('## Summary\nx\n\n## Testing\n- y\n'), ['"## 📓 Summary"']);
+    assert.deepEqual(templateProblems('## Summary\nx\n\n## Testing\n- y\n'), ['"## 📓 Summary"', `"${PROOF}"`]);
   });
 
   it('reports a leftover title line above the summary', () => {
-    assert.deepEqual(templateProblems('> Fix the retry loop\n\n## 📓 Summary\nx\n'), ['"## 📓 Summary" as the first line']);
+    assert.deepEqual(templateProblems(`> Fix the retry loop\n\n## 📓 Summary\nx\n\n${PROOF}\nran it\n`), ['"## 📓 Summary" as the first line']);
   });
 
   it('accepts a body with no testing section', () => {
-    assert.deepEqual(templateProblems('## 📓 Summary\nBacks off between attempts.\n'), []);
+    assert.deepEqual(templateProblems(`## 📓 Summary\nBacks off between attempts.\n\n${PROOF}\nran it\n`), []);
+  });
+
+  it('requires the proof section', () => {
+    assert.deepEqual(templateProblems('## 📓 Summary\nx\n'), [`"${PROOF}"`]);
+  });
+
+  it('accepts one sentence saying why no proof applies', () => {
+    const reason = 'A docs-only change, so there is nothing to run.';
+    assert.deepEqual(templateProblems(`## 📓 Summary\nx\n\n${PROOF}\n${reason}\n\n## 🧪 Testing\n- y\n`), []);
+  });
+
+  it('refuses an empty or placeholder proof section', () => {
+    for (const body of ['', 'N/A', 'none.', 'TBD']) {
+      assert.equal(templateProblems(`## 📓 Summary\nx\n\n${PROOF}\n${body}\n\n## 🧪 Testing\n- y\n`).length, 1, body);
+    }
+  });
+});
+
+describe('withProof', () => {
+  const bare = '## 📓 Summary\nx\n\n## 🧪 Testing\n- y\n';
+  const passed = { title: 'retry', passes: true, evidence: 'node --test retry.test.mjs: 4 passed' };
+
+  it('builds the section from passed tasks and the published links, right after the summary', () => {
+    const body = withProof(bare, { tasks: [passed, { title: 'open', passes: false, evidence: null }], media: '![shot.png](https://x/shot.png)' });
+    assert.deepEqual(templateProblems(body), []);
+    assert.ok(body.indexOf(PROOF) < body.indexOf('## 🧪 Testing'));
+    assert.match(body, /node --test retry\.test\.mjs: 4 passed/);
+    assert.match(body, /!\[shot\.png\]/);
+    assert.doesNotMatch(body, /open/);
+  });
+
+  it('keeps a proof section the description already carries', () => {
+    const own = `## 📓 Summary\nx\n\n${PROOF}\nDocs only.\n`;
+    assert.equal(withProof(own, { tasks: [passed], media: '' }), own);
+  });
+
+  it('adds nothing when the run recorded nothing, so the check still fails', () => {
+    assert.deepEqual(templateProblems(withProof(bare, { tasks: [], media: '' })), [`"${PROOF}"`]);
   });
 });
 
@@ -76,6 +117,22 @@ describe('pr_body cli', () => {
     const result = run(['--cwd', ctx.repo]);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /pr-description-template/);
+  });
+
+  it('builds the proof section from the ledger when the description has none', () => {
+    writeFileSync(join(ctx.specDir, 'pr-description.md'), '## 📓 Summary\nBacks off between attempts.\n');
+    addTask(ctx.specDir, { id: 't1', title: 'retry' });
+    passTask(ctx.specDir, { id: 't1', evidence: 'node --test retry.test.mjs: 4 passed' });
+    const result = run(['--cwd', ctx.repo]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(join(ctx.specDir, 'pr-body.md'), 'utf8'), /## ✅ Proof of done[\s\S]*4 passed/);
+  });
+
+  it('refuses a description with no proof section when the run recorded nothing', () => {
+    writeFileSync(join(ctx.specDir, 'pr-description.md'), '## 📓 Summary\nx\n');
+    const result = run(['--cwd', ctx.repo]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Proof of done/);
   });
 
   it('refuses to build when there is no description', () => {

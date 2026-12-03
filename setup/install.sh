@@ -34,6 +34,7 @@ install_core() {
   _safe_link "$repo/scripts/work/cli.mjs"           "$HOME/.local/bin/ai-work"
   _safe_link "$repo/scripts/work/decisions.mjs"     "$HOME/.local/bin/ai-decisions"
   _safe_link "$repo/scripts/work/pr_body.mjs"       "$HOME/.local/bin/ai-pr-body"
+  _safe_link "$repo/scripts/work/proof.mjs"         "$HOME/.local/bin/ai-proof"
   _safe_link "$repo/scripts/guard/audit_branch.mjs" "$HOME/.local/bin/ai-audit"
   _safe_link "$repo/scripts/checkup/checkup.mjs"    "$HOME/.local/bin/ai-checkup"
   case ":$PATH:" in

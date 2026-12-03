@@ -51,9 +51,10 @@ Never stop or restart a process you did not start. `ai-verify --app-stop` refuse
 
 Test what the change touched, through the surface a user would use:
 
-- **UI**: whichever browser tool the session has (a browser extension tool, a Playwright MCP server, the editor's built-in browser). Navigate to the changed screen, do the user's steps, take a screenshot of each state that matters, and read the browser console.
-- **HTTP API**: `curl -sS -i` against the changed routes, including one error case (bad input, missing auth) next to the happy path.
-- **CLI**: run the changed command with the arguments the spec names, plus one invalid input.
+- **UI**: whichever browser tool the session has (a browser extension tool, a Playwright MCP server, the editor's built-in browser). Navigate to the changed screen, do the user's steps, take a screenshot of each state that matters, and read the browser console. Save each screenshot into the proof folder (`ai-proof dir` prints it) under a name that says what it shows (`before-settings-flyout.png`, `after-settings-flyout.png`). `open-draft-pr` publishes that folder and the PR links to it.
+- **Recording**: for a flow with several steps, record the walkthrough when the tool can (Playwright's `recordVideo` context option, or the browser tool's own recording) and save it in the proof folder as `walkthrough.webm` or `walkthrough.mp4`, so a reviewer can watch it before reading code. When the session has no way to record, say so in the report; never pass a screenshot off as a recording.
+- **HTTP API**: `curl -sS -i` against the changed routes, including one error case (bad input, missing auth) next to the happy path. Save the requests and responses as a text file in the proof folder.
+- **CLI**: run the changed command with the arguments the spec names, plus one invalid input. Save the commands and their output as a text file in the proof folder.
 
 Run the same steps against the baseline when there is one. A difference you cannot explain is a finding, even when the new side looks right.
 
@@ -83,6 +84,8 @@ If you started the app with `--app-start` and the caller does not need it any mo
 
 ## Gotchas
 
+- **A screenshot is not proof by itself.** Reach each state through the steps a user would take (click, type, reload), not by setting state directly, and reload once to check the change persists. An image of a state the UI cannot reach, or one taken before a reload, proves nothing.
+- **Proof belongs to one commit.** Evidence from before your last edit is stale. Retake the screenshots and rerun the commands after the final edit, and replace the files in the proof folder instead of adding to them.
 - **Stale build.** A server that answers may still serve the code from before your edit: a production build, a crashed watcher, or a bundle cached by the browser. Confirm a rebuild after your last edit and hard-reload the page.
 - **Hot reload not finished.** The first request after an edit can hit the old bundle or a half-built one. Wait for the dev server's "compiled" line, not a fixed sleep.
 - **Another worktree on the same port.** `running-elsewhere` on the address you expected means you would be testing someone else's branch. The status names its checkout and branch; check it before every claim.
