@@ -5,6 +5,7 @@
  *
  *   dir     [--cwd <dir>]                         print the folder to save proof files in
  *   attach  [--cwd <dir>]                         write proof.md and print the `--attach` flags for gh
+ *   apply   <pr> [--repo <o/r>] [--dry-run]       rebuild an open PR's body with its proof and upload the files
  *   publish [--cwd <dir>] [--remote <name>]       fallback: push the folder to a proof branch, write proof.md
  *
  * `attach` is the normal route. GitHub CLI 2.99.0 added `--attach` to its PR
@@ -30,12 +31,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { git, normalizeRemote, repoRoot } from '../lib/repo.mjs';
+import { changedFiles, git, normalizeRemote, repoRoot } from '../lib/repo.mjs';
 import { currentBranch, specDir } from './branches.mjs';
+import { proofMarkdownPath, stripProof, templateProblems, uiProofProblem, withProof } from './pr_body.mjs';
+import { readLedger } from './tasks.mjs';
 
 export const PROOF_BRANCH = 'ai-proof';
 const PROOF_FOLDER = 'proof';
-const PROOF_MARKDOWN = 'proof.md';
 const GIT_TIMEOUT_MS = 120_000;
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 const VIDEO = /\.(mp4|mov|webm)$/i;
@@ -55,11 +57,6 @@ export function proofDir(specDirPath) {
   const dir = join(specDirPath, PROOF_FOLDER);
   mkdirSync(dir, { recursive: true });
   return dir;
-}
-
-/** @param {string} specDirPath @returns {string} Where publish writes the markdown for the PR body. */
-export function proofMarkdownPath(specDirPath) {
-  return join(specDirPath, PROOF_MARKDOWN);
 }
 
 /**
@@ -258,6 +255,102 @@ export function publishProof({ root, remote, workBranch, dir }) {
   }
 }
 
+/** @returns {string} The gh binary; AI_PROOF_GH lets a test stand in for it. */
+function ghBinary() {
+  return process.env.AI_PROOF_GH ?? 'gh';
+}
+
+/** Stops the command unless this gh can upload with --attach. */
+function requireAttach() {
+  const version = spawnSync(ghBinary(), ['--version'], { encoding: 'utf8' });
+  if (version.status !== 0 || !ghSupportsAttach(version.stdout)) {
+    fail('ai-proof: this gh has no --attach (it needs 2.99.0 or later). Upgrade it, or run ai-proof publish to link the files from a proof branch instead.');
+  }
+}
+
+/**
+ * Write proof.md from the proof folder and report what was left out.
+ *
+ * @param {string} spec
+ * @returns {ReturnType<typeof attachPlan>}
+ */
+function stagePlan(spec) {
+  const dir = proofDir(spec);
+  const files = proofFiles(dir).map((name) => {
+    const path = join(dir, name);
+    const isMedia = IMAGE.test(name) || VIDEO.test(name);
+    return { name, path, bytes: statSync(path).size, text: isMedia ? undefined : readTextFile(path) };
+  });
+  const plan = attachPlan(files);
+  writeFileSync(proofMarkdownPath(spec), plan.markdown === '' ? '' : `${plan.markdown}\n`, 'utf8');
+  for (const note of plan.skipped) {
+    process.stderr.write(`ai-proof: left out ${note}.\n`);
+  }
+  return plan;
+}
+
+/**
+ * Backfill an open PR: save its live body, rebuild the description with the
+ * proof, replace the body and upload the files in one `gh` call, then read the
+ * PR back and check the result. The old body stays in the spec directory.
+ *
+ * @param {{ root: string, spec: string }} options
+ */
+function applyToPr({ root, spec }) {
+  const pr = process.argv.slice(3).find((arg, index, all) => !arg.startsWith('--') && all[index - 1] !== '--repo' && all[index - 1] !== '--description');
+  if (pr === undefined) {
+    fail('Usage: ai-proof apply <pr number or url> [--repo owner/name] [--description <file>] [--dry-run]');
+  }
+  const repoFlags = flagValue('--repo') === undefined ? [] : ['-R', /** @type {string} */ (flagValue('--repo'))];
+  const view = () => {
+    const result = spawnSync(ghBinary(), ['pr', 'view', /** @type {string} */ (pr), ...repoFlags, '--json', 'body'], { encoding: 'utf8' });
+    if (result.status !== 0) {
+      fail(`ai-proof: could not read PR ${pr}: ${(result.stderr ?? '').trim()}`);
+    }
+    return /** @type {string} */ (JSON.parse(result.stdout).body);
+  };
+  const live = view();
+  const backup = join(spec, `live-body-before-proof-${Date.now()}.md`);
+  writeFileSync(backup, live, 'utf8');
+
+  const descriptionFile = flagValue('--description') ?? join(spec, 'pr-description.md');
+  const source = existsSync(descriptionFile) ? readFileSync(descriptionFile, 'utf8') : live;
+  const hasFiles = proofFiles(proofDir(spec)).length > 0;
+  // New proof files replace the section the PR has now; with none, the section stays as written.
+  const base = hasFiles ? stripProof(source) : source;
+  const plan = stagePlan(spec);
+  const body = withProof(base, { tasks: readLedger(spec).tasks, media: plan.markdown });
+  const problems = templateProblems(body);
+  const uiProblem = uiProofProblem(changedFiles(root), body);
+  if (problems.length > 0 || uiProblem !== null) {
+    fail(`ai-proof: the new body is not ready: ${[...problems.map((problem) => `missing ${problem}`), uiProblem].filter(Boolean).join('; ')}. The PR is unchanged.`);
+  }
+  const bodyFile = join(spec, 'pr-body.md');
+  writeFileSync(bodyFile, `${body.trimEnd()}\n`, 'utf8');
+  if (process.argv.includes('--dry-run')) {
+    process.stdout.write(`${JSON.stringify({ pr, bodyFile, backup, attach: plan.attach, edited: false }, null, 2)}\n`);
+    return;
+  }
+
+  const attachFlags = plan.attach.flatMap((value) => ['--attach', value]);
+  const edit = spawnSync(ghBinary(), ['pr', 'edit', pr, ...repoFlags, '--body-file', bodyFile, ...attachFlags], { encoding: 'utf8' });
+  if (edit.status !== 0) {
+    fail(`ai-proof: gh could not edit PR ${pr}: ${(edit.stderr ?? '').trim()}. The previous body is saved at ${backup}.`);
+  }
+  const after = view();
+  const uploaded = after.split('github.com/user-attachments/').length - 1;
+  const checks = [
+    [after.indexOf('## 📓 Summary') !== -1 && after.indexOf('## ✅ Proof of done') > after.indexOf('## 📓 Summary'), 'the summary and proof headings are in order'],
+    [!after.includes(proofDir(spec)), 'no local proof path is left in the body'],
+    [uploaded >= plan.attach.length, `${plan.attach.length} uploaded asset URL(s) are present (found ${uploaded})`],
+  ];
+  const failed = checks.filter(([ok]) => !ok).map(([, what]) => what);
+  if (failed.length > 0) {
+    fail(`ai-proof: PR ${pr} was edited but failed its check: ${failed.join('; ')}. The previous body is saved at ${backup}.`);
+  }
+  process.stdout.write(`${JSON.stringify({ pr, backup, attached: plan.attach.length, uploadedAssets: uploaded }, null, 2)}\n`);
+}
+
 /**
  * @param {string} path
  * @returns {string | undefined} The file as text, or undefined when it is binary.
@@ -296,22 +389,12 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   if (command === 'dir') {
     process.stdout.write(`${proofDir(spec)}\n`);
   } else if (command === 'attach') {
-    const version = spawnSync('gh', ['--version'], { encoding: 'utf8' });
-    if (version.status !== 0 || !ghSupportsAttach(version.stdout)) {
-      fail('ai-proof: this gh has no --attach (it needs 2.99.0 or later). Upgrade it, or run ai-proof publish to link the files from a proof branch instead.');
-    }
-    const dir = proofDir(spec);
-    const files = proofFiles(dir).map((name) => {
-      const path = join(dir, name);
-      const isMedia = IMAGE.test(name) || VIDEO.test(name);
-      return { name, path, bytes: statSync(path).size, text: isMedia ? undefined : readTextFile(path) };
-    });
-    const plan = attachPlan(files);
-    writeFileSync(proofMarkdownPath(spec), plan.markdown === '' ? '' : `${plan.markdown}\n`, 'utf8');
-    for (const note of plan.skipped) {
-      process.stderr.write(`ai-proof: left out ${note}.\n`);
-    }
+    requireAttach();
+    const plan = stagePlan(spec);
     process.stdout.write(`${plan.attach.map((value) => `--attach ${shellQuote(value)}`).join(' ')}\n`);
+  } else if (command === 'apply') {
+    requireAttach();
+    applyToPr({ root: /** @type {string} */ (root), spec });
   } else if (command === 'publish') {
     const remote = pickRemote(/** @type {string} */ (root), /** @type {string} */ (branch), flagValue('--remote'));
     const result = publishProof({
@@ -334,6 +417,6 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
       process.stderr.write(`ai-proof: ${remote} is not a github.com remote, so these files have no link; reference them by path on ${PROOF_BRANCH}.\n`);
     }
   } else {
-    fail('Usage: ai-proof dir | ai-proof attach | ai-proof publish [--remote <name>] [--cwd <dir>]');
+    fail('Usage: ai-proof dir | ai-proof attach | ai-proof apply <pr> | ai-proof publish [--remote <name>] [--cwd <dir>]');
   }
 }

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { createBranch } from './branches.mjs';
 import { attachPlan, ghSupportsAttach, proofMarkdown, proofUrl, publishProof, PROOF_BRANCH, shellQuote } from './proof.mjs';
 
 /**
@@ -63,6 +65,73 @@ describe('attach route', () => {
 
   it('quotes a value for the shell', () => {
     assert.equal(shellQuote("/p/it's.png#it's"), "'/p/it'\\''s.png#it'\\''s'");
+  });
+});
+
+describe('ai-proof apply', () => {
+  const CLI = join(dirname(fileURLToPath(import.meta.url)), 'proof.mjs');
+  /** @type {{ base: string, repo: string, specDir: string, fake: string, live: string, calls: string, env: Record<string, string> }} */
+  let ctx;
+
+  beforeEach(() => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'apply-')));
+    const repo = join(base, 'repo');
+    mkdirSync(repo);
+    git(repo, ['init', '-q', '-b', 'main']);
+    git(repo, ['commit', '-q', '--allow-empty', '-m', 'init']);
+    const state = join(base, 'state');
+    process.env.AI_ESSENTIALS_STATE = state;
+    const created = createBranch({ cwd: repo, slug: 'shot' });
+    const live = join(base, 'live.json');
+    const calls = join(base, 'calls.txt');
+    writeFileSync(live, JSON.stringify({ body: '## 📓 Summary\nFlyout copy.\n\n## 🧪 Testing\n- Open it.\n' }));
+    // A stand-in gh: reports a new enough version, serves the live body, and on edit swaps each local path for an uploaded URL.
+    const fake = join(base, 'gh');
+    writeFileSync(
+      fake,
+      `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('gh version 2.106.0 (2026-11-25)'); process.exit(0); }
+if (args[1] === 'view') { process.stdout.write(fs.readFileSync(${JSON.stringify(live)}, 'utf8')); process.exit(0); }
+fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(args) + '\\n');
+const attach = args.flatMap((a, i) => (args[i - 1] === '--attach' ? [a] : []));
+let body = fs.readFileSync(args[args.indexOf('--body-file') + 1], 'utf8');
+for (const a of attach) body = body.replaceAll(a.split('#')[0], 'https://github.com/user-attachments/assets/abc');
+fs.writeFileSync(${JSON.stringify(live)}, JSON.stringify({ body }));
+`,
+    );
+    chmodSync(fake, 0o755);
+    ctx = { base, repo, specDir: created.specDir, fake, live, calls, env: { AI_ESSENTIALS_STATE: state, AI_PROOF_GH: fake } };
+  });
+
+  afterEach(() => {
+    delete process.env.AI_ESSENTIALS_STATE;
+    rmSync(ctx.base, { recursive: true, force: true });
+  });
+
+  it('backs up the live body, uploads the files with the edit and checks the result', () => {
+    const proof = join(ctx.specDir, 'proof');
+    mkdirSync(proof, { recursive: true });
+    writeFileSync(join(proof, 'after.png'), 'png');
+    const result = spawnSync(process.execPath, [CLI, 'apply', '12', '--cwd', ctx.repo], { encoding: 'utf8', env: { ...process.env, ...ctx.env } });
+    assert.equal(result.status, 0, result.stderr);
+
+    const [args] = readFileSync(ctx.calls, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+    assert.deepEqual(args.slice(0, 3), ['pr', 'edit', '12']);
+    assert.ok(args.includes('--attach'));
+    const body = JSON.parse(readFileSync(ctx.live, 'utf8')).body;
+    assert.match(body, /## ✅ Proof of done\n!\[after\]\(https:\/\/github\.com\/user-attachments\/assets\/abc\)/);
+    const backups = readdirSync(ctx.specDir).filter((name) => name.startsWith('live-body-before-proof-'));
+    assert.equal(backups.length, 1);
+    assert.match(readFileSync(join(ctx.specDir, backups[0]), 'utf8'), /Flyout copy\./);
+  });
+
+  it('leaves the PR alone when there is no proof to build the section from', () => {
+    const result = spawnSync(process.execPath, [CLI, 'apply', '12', '--cwd', ctx.repo], { encoding: 'utf8', env: { ...process.env, ...ctx.env } });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /The PR is unchanged/);
+    assert.equal(existsSync(ctx.calls), false);
   });
 });
 

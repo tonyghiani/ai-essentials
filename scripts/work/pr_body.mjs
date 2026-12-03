@@ -24,10 +24,17 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { repoRoot } from '../lib/repo.mjs';
+import { changedFiles, repoRoot } from '../lib/repo.mjs';
 import { currentBranch, specDir } from './branches.mjs';
-import { proofMarkdownPath } from './proof.mjs';
 import { readLedger } from './tasks.mjs';
+
+/**
+ * @param {string} specDirPath
+ * @returns {string} Where `ai-proof` writes the markdown for the PR body.
+ */
+export function proofMarkdownPath(specDirPath) {
+  return join(specDirPath, 'proof.md');
+}
 
 const SUMMARY = '## 📓 Summary';
 const PROOF = '## ✅ Proof of done';
@@ -37,6 +44,48 @@ export const TEMPLATE_HEADINGS = [SUMMARY, PROOF];
 
 /** A section body that says nothing, such as "N/A": the reason proof does not apply is the content. */
 const PLACEHOLDER = /^(n\/?a|none|tbd|todo|-|\.\.\.)\.?$/i;
+
+/** Files a user sees. Tests, stories, snapshots and mocks change no pixels. */
+const UI_FILE = /\.(tsx|jsx|css|scss|html|vue|svelte)$/;
+const NOT_UI_FILE = /(\.(test|spec|stories)\.|__snapshots__|__mocks__|\.d\.ts$)/;
+/** The one line that excuses a UI change from showing a screenshot or recording. */
+const NO_UI_PROOF = /^No screenshot or recording:\s*\S/m;
+const MEDIA_IN_PROOF = /!\[[^\]]*\]\(|github\.com\/user-attachments\//;
+
+/**
+ * A change to files a user sees needs a screenshot or recording in its proof, or
+ * one line saying why not.
+ *
+ * @param {string[]} files Repo-relative paths the change touches.
+ * @param {string} description The description with its proof section built in.
+ * @returns {string | null} What is missing, or null.
+ */
+export function uiProofProblem(files, description) {
+  const ui = files.filter((file) => UI_FILE.test(file) && !NOT_UI_FILE.test(file));
+  if (ui.length === 0) {
+    return null;
+  }
+  const proof = proofSection(description.split('\n').map((line) => line.trim())) ?? '';
+  if (MEDIA_IN_PROOF.test(proof) || NO_UI_PROOF.test(proof)) {
+    return null;
+  }
+  return `the change touches UI files (${ui.slice(0, 3).join(', ')}${ui.length > 3 ? ', ...' : ''}) but the proof has no screenshot or recording; save one with ai-proof dir, or add a line "No screenshot or recording: <reason>" to the proof section`;
+}
+
+/**
+ * @param {string} description
+ * @returns {string} The description without its proof section, so a new one can be built.
+ */
+export function stripProof(description) {
+  const lines = description.split('\n');
+  const start = lines.findIndex((line) => line.trim() === PROOF);
+  if (start === -1) {
+    return description;
+  }
+  const next = lines.findIndex((line, index) => index > start && line.startsWith('## '));
+  const kept = next === -1 ? lines.slice(0, start) : [...lines.slice(0, start), ...lines.slice(next)];
+  return `${kept.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`;
+}
 
 /**
  * @param {string[]} lines Trimmed lines of the description.
@@ -147,6 +196,11 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   const problems = templateProblems(description);
   if (problems.length > 0) {
     process.stderr.write(`${descriptionFile} does not follow the pr-description-template: missing ${problems.join(', ')}.\n`);
+    process.exit(1);
+  }
+  const uiProblem = uiProofProblem(changedFiles(/** @type {string} */ (root)), description);
+  if (uiProblem !== null) {
+    process.stderr.write(`ai-pr-body: ${uiProblem}.\n`);
     process.exit(1);
   }
   const out = flagValue('--out') ?? join(dir, 'pr-body.md');

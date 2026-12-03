@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createBranch } from './branches.mjs';
-import { templateProblems, withProof } from './pr_body.mjs';
+import { stripProof, templateProblems, uiProofProblem, withProof } from './pr_body.mjs';
 import { addTask, passTask } from './tasks.mjs';
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), 'pr_body.mjs');
@@ -67,6 +67,32 @@ describe('withProof', () => {
 
   it('adds nothing when the run recorded nothing, so the check still fails', () => {
     assert.deepEqual(templateProblems(withProof(bare, { tasks: [], media: '' })), [`"${PROOF}"`]);
+  });
+});
+
+describe('uiProofProblem', () => {
+  const withMedia = `## 📓 Summary\nx\n\n${PROOF}\n![after](/p/after.png)\n`;
+  const withoutMedia = `## 📓 Summary\nx\n\n${PROOF}\nnode --test: 4 passed\n`;
+
+  it('asks for a screenshot or recording when UI files change and the proof has none', () => {
+    assert.match(String(uiProofProblem(['src/flyout.tsx', 'src/flyout.test.tsx'], withoutMedia)), /flyout\.tsx/);
+  });
+
+  it('accepts media, or one line giving the reason', () => {
+    assert.equal(uiProofProblem(['src/flyout.tsx'], withMedia), null);
+    const reason = `## 📓 Summary\nx\n\n${PROOF}\nNo screenshot or recording: the flyout needs a stack I cannot start.\n`;
+    assert.equal(uiProofProblem(['src/flyout.tsx'], reason), null);
+  });
+
+  it('ignores changes that show nothing a user sees', () => {
+    assert.equal(uiProofProblem(['src/flyout.test.tsx', 'src/api.ts', 'README.md'], withoutMedia), null);
+  });
+});
+
+describe('stripProof', () => {
+  it('removes the proof section and keeps the rest', () => {
+    const body = `## 📓 Summary\nx\n\n${PROOF}\nran it\n\n## 🧪 Testing\n- y\n`;
+    assert.equal(stripProof(body), '## 📓 Summary\nx\n\n## 🧪 Testing\n- y\n');
   });
 });
 

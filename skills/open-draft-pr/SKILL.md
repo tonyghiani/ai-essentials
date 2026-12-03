@@ -43,7 +43,7 @@ ai-work task list || true
   ai-proof attach
   ```
 
-  It writes `proof.md` in the spec directory (which `ai-pr-body` puts in the PR under `## ✅ Proof of done`) and prints the `--attach '<file>#<alt>'` flags for `gh`. Images and video are uploaded by `gh` when it creates or edits the PR; a short text report is inlined as a code block. Keep the printed flags for step 5. An empty folder is fine when the change has nothing to show: the flags are empty, and the body carries the command evidence alone, or one sentence on why no proof applies.
+  It writes `proof.md` in the spec directory (which `ai-pr-body` puts in the PR under `## ✅ Proof of done`) and prints the `--attach '<file>#<alt>'` flags for `gh`. Images and video are uploaded by `gh` when it creates or edits the PR; a short text report is inlined as a code block. Keep the printed flags for step 5. A change to UI files needs a screenshot or recording here; `ai-pr-body` refuses without one or a `No screenshot or recording: <reason>` line. An empty folder is fine when the change has nothing to show: the flags are empty, and the body carries the command evidence alone, or one sentence on why no proof applies.
 
   If `ai-proof attach` says the `gh` is too old (`--attach` needs 2.99.0), tell the user to upgrade it, and until then run `ai-proof publish` instead: it pushes the files to the `ai-proof` branch of the remote (never forced) and writes linked markdown to `proof.md`. Do not push proof files to the work branch.
 - The PR body is built, not just written. Write the description with `pr-description-template` to `pr-description.md` in the spec directory (`ai-work spec-dir`), then build the body:
@@ -98,7 +98,7 @@ A resumed or retried run may have opened the PR before it stopped. Check first:
 gh pr view <branch> --json url,isDraft,state
 ```
 
-If an open PR exists for this branch, do not create another: refresh its body with `gh pr edit <branch> --body-file "<spec-dir>/pr-body.md"` plus the flags from step 1, add any missing labels with `--add-label`, and report its URL. If it is no longer a draft, the user marked it ready; leave it as it is and say so. Otherwise create it:
+If an open PR exists for this branch, do not create another: refresh its body with `ai-proof apply <pr>`, which saves the live body, rebuilds the description with the proof, uploads the files and checks the result (add `--dry-run` to see the body first), add any missing labels with `--add-label`, and report its URL. If it is no longer a draft, the user marked it ready; leave it as it is and say so. Otherwise create it:
 
 ```bash
 gh pr create --draft --title "<concise title>" --body-file "<spec-dir>/pr-body.md" --label "<label>" --label "<label>" <the --attach flags from step 1>

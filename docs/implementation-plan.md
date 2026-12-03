@@ -54,7 +54,7 @@ Skills, rules, agents and the global instructions used to call `node ~/.ai-essen
 `rules/...` and `policy/...` by repository path, and in places name the repo. That tied every definition to this repo
 being installed at one path. Now:
 
-- Scripts are commands on the PATH (`ai-work`, `ai-verify`, `ai-decisions`, `ai-pr-body`, `ai-audit`, plus
+- Scripts are commands on the PATH (`ai-work`, `ai-verify`, `ai-decisions`, `ai-pr-body`, `ai-proof`, `ai-audit`, plus
   `ai-delegate` and `ai-fanout`). Skills call them by name.
 - Skills name other skills and rules instead of pointing at them, and carry the principle they need in a line.
 - Data a skill needs ships beside it: the always-ask classes moved into the `tech-lead` skill (`ai-decisions

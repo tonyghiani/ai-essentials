@@ -91,7 +91,7 @@ Paths inside a skill resolve relative to that skill's own directory.
 
 Skills, rules, agents and the global instructions must work wherever they are installed, so they never name this
 repository or point into it. They call commands by name (`ai-work`, `ai-verify`, `ai-decisions`, `ai-pr-body`,
-`ai-audit`), refer to other skills and rules by name, and keep anything they need beside themselves (the tech-lead
+`ai-proof`, `ai-audit`), refer to other skills and rules by name, and keep anything they need beside themselves (the tech-lead
 skill carries its own `always-ask.md`). `scripts/guard/scan_repo.mjs`, run by `validate.sh`, fails when a definition
 names the repo or a path in it, or names a project listed in `policy/project-tokens.local.json`.
 
@@ -108,7 +108,7 @@ Hand an agent a ticket and get back a verified draft PR. Design and rationale:
 | Verification gate: runs a repo's contract on every Stop | `scripts/verify/`, `*/hooks/verify-on-stop.mjs` |
 | No-credit and draft-only guard | `scripts/guard/`, `*/hooks/guard-git.mjs`, `policy/attribution-patterns.json` |
 | Permissions from one source | `policy/guardrails.json`, `scripts/guardrails/render.mjs` |
-| Branch, spec and decision bookkeeping | `scripts/work/` (commands `ai-work`, `ai-decisions`, `ai-pr-body`), `skills/tech-lead/always-ask.md`, `policy/decisions.example.md` |
+| Branch, spec and decision bookkeeping | `scripts/work/` (commands `ai-work`, `ai-decisions`, `ai-pr-body`, `ai-proof`), `skills/tech-lead/always-ask.md`, `policy/decisions.example.md` |
 | Headless runs in worktrees beside the repo | `ai-delegate`, `ai-fanout` (installed on the PATH from `scripts/delegate.sh`, `scripts/fanout.sh`) |
 | Task ledger and lessons | `ai-work task` (passes flip only with evidence; enforced in unattended runs), `ai-work lesson` (accepted review comments, routed by `memory-distill`) |
 | Done-when evaluator and sandbox for headless Claude runs | `scripts/work/sandbox_settings.mjs` (a per-run `--settings` file) |

@@ -65,6 +65,7 @@ Drop the `## 🧪 Testing` section entirely when there is nothing concrete for a
 - Proof is what the run recorded, never what you remember: the exact verification commands with the tail of their output, the `verify-app` before and after table, and the screenshots, recordings or reports saved in the proof folder (`ai-proof dir`) and attached by `open-draft-pr` through `ai-proof attach`.
 - Leave the section out of the description when the run recorded evidence. `ai-pr-body` builds it from the evidence on the passed ledger tasks and the `proof.md` that `ai-proof attach` wrote, and puts it after the summary. Write the section yourself only when no proof applies, and then write one sentence with the reason.
 - Name the checks you skipped and why, in the same section.
+- A change to files a user sees (`.tsx`, `.jsx`, styles, templates; not tests or stories) needs a screenshot or recording in the proof. `ai-pr-body` refuses the body without one. When none can be captured (the app cannot start here, no browser tool), write one line in the section: `No screenshot or recording: <the reason>`.
 
 **Screenshots**
 - Show a before and after pair when a view changed. When the change adds a new view or several views, show each new state instead and label it.
