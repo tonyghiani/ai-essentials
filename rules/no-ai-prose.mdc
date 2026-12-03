@@ -34,6 +34,22 @@ These read as AI-flavoured, period:
 - **Padding around bullets.** Don't write a paragraph that re-explains the bullets immediately above or below.
 - **Prerequisites / Table of Contents sections** unless explicitly asked. Marco's posts never have these.
 
+## Patterns: say the thing instead
+
+- Binary contrast (`It's not X, it's Y`, `not just X but Y`): state Y.
+- Throat-clearing and faux insight (`Here's the thing`, `Let me be clear`, `What most people get wrong`): start at the claim.
+- Colon reveals and rhetorical setups (`The best part:`, `The result?`, `Plot twist:`): write the plain sentence.
+- Importance puffery (`plays a vital role`, `stands as a testament`, `marks a pivotal moment`): give the plain fact.
+- Copula avoidance (`serves as`, `functions as`): use "is", or a verb that says what it does.
+- Weasel attribution (`Experts agree`, `studies show`): name the source or drop the claim.
+- Chatbot residue (`Great question`, `I hope this helps`): delete it.
+- A closing aphorism or metaphor: end on the last concrete sentence.
+- Every list in threes: keep the items that are true.
+
+## Editing someone else's draft
+
+Keep their voice, structure and strong lines. Never change code, commands, names, numbers, links or claims; where a sentence needs a fact you don't have, mark `[needs: …]` instead of inventing one. Make the smallest edit that removes the patterns.
+
 ## Adjective rule
 
 If you reach for `straightforward`, `robust`, `seamless`, `powerful`, or `simple` — stop and replace with a **specific reason it's good**. Not "this approach is robust" but "this approach handles partial failures by retrying with backoff".
@@ -47,7 +63,7 @@ If you reach for `straightforward`, `robust`, `seamless`, `powerful`, or `simple
 
 ## When in doubt
 
-If this is a presentation, blog post, or any writing meant to land in Marco's voice specifically: use the `marco-blogger` agent. The full style guide lives there. To edit an existing draft or audit text for these patterns, use the `no-ai-slop` skill. This rule is the short, always-on version that applies to everything you write.
+If this is a presentation, blog post, or any writing meant to land in Marco's voice specifically: use the `marco-blogger` agent. The full style guide lives there. This rule applies to everything you write, including edits to someone else's draft.
 
 ## Scope reminder
 

@@ -10,7 +10,7 @@
  * including the state directory, so it is safe to run at any time.
  *
  * @typedef {{ area: 'skills' | 'context' | 'hooks' | 'verification' | 'memory', message: string, action: string }} IFinding
- * @typedef {{ name: string, invocations: number, lastUsed: string | null }} ISkillUsage
+ * @typedef {{ name: string, invocations: number, lastUsed: string | null, off: boolean }} ISkillUsage
  * @typedef {{ source: string, tokens: number }} IContextItem
  * @typedef {{ tool: 'claude' | 'codex' | 'cursor', totalTokens: number, items: IContextItem[] }} IContextCost
  * @typedef {{ project: string, files: number, indexLines: number, orphans: string[], stale: string[] }} IMemoryDir
@@ -160,14 +160,34 @@ function readSkills(repo) {
     .map((name) => ({ name, fields: parseFrontmatter(readText(join(dir, name, 'SKILL.md'))) }));
 }
 
+/**
+ * Skills switched off in Claude Code's user settings (`skillOverrides: { name: "off" }`, set from the
+ * /skills menu). Claude never lists them to the model, so a zero in the usage log means "off", not "unneeded".
+ *
+ * @param {string} home
+ * @returns {Set<string>}
+ */
+function readSkillsOff(home) {
+  try {
+    const overrides = JSON.parse(readText(join(home, '.claude', 'settings.json')) || '{}').skillOverrides;
+    if (typeof overrides !== 'object' || overrides === null) {
+      return new Set();
+    }
+    return new Set(Object.entries(overrides).filter(([, value]) => value === 'off').map(([name]) => name));
+  } catch (error) {
+    return new Set();
+  }
+}
+
 /** @param {string | string[] | undefined} value */
 const asText = (value) => (Array.isArray(value) ? value.join(' ') : (value ?? ''));
 
 /**
- * @param {{ repo: string, state: string, now: number }} options
+ * @param {{ repo: string, home: string, state: string, now: number }} options
  * @returns {{ logSpanDays: number, usage: ISkillUsage[], findings: IFinding[] }}
  */
-export function checkSkills({ repo, state, now }) {
+export function checkSkills({ repo, home, state, now }) {
+  const skillsOff = readSkillsOff(home);
   const entries = readJsonl(join(state, 'skill-usage.jsonl')).filter((entry) => !Number.isNaN(entryTime(entry)));
   const first = Math.min(...entries.map(entryTime));
   const logSpanDays = entries.length === 0 ? 0 : Math.floor((now - first) / DAY_MS);
@@ -175,12 +195,20 @@ export function checkSkills({ repo, state, now }) {
     // A plugin install logs skills as `<plugin>:<name>`; the bare name is the same skill.
     const mine = entries.filter((entry) => String(entry.skill).split(':').pop() === name);
     const last = Math.max(...mine.map(entryTime));
-    return { name, invocations: mine.length, lastUsed: mine.length === 0 ? null : new Date(last).toISOString() };
+    return { name, invocations: mine.length, lastUsed: mine.length === 0 ? null : new Date(last).toISOString(), off: skillsOff.has(name) };
   });
-  const unused = usage.filter((skill) => skill.invocations === 0).map((skill) => skill.name);
+  const off = usage.filter((skill) => skill.off).map((skill) => skill.name);
+  const unused = usage.filter((skill) => skill.invocations === 0 && !skill.off).map((skill) => skill.name);
 
   /** @type {IFinding[]} */
   const findings = [];
+  if (off.length > 0) {
+    findings.push({
+      area: 'skills',
+      message: `${off.length} skill(s) switched off in ~/.claude/settings.json skillOverrides: ${off.join(', ')}`,
+      action: 'Claude cannot call these, and skills that route to them skip them silently: remove the override, or delete the skill',
+    });
+  }
   if (logSpanDays < MIN_LOG_SPAN_DAYS) {
     findings.push({
       area: 'skills',
@@ -345,7 +373,7 @@ export function checkMemory({ home, now }) {
 export function runCheckup({ repo = repoHome(), home = homedir(), state, now = Date.now() } = {}) {
   // Resolved by hand rather than through stateDir(), which creates the directory: the checkup writes nothing.
   const stateRoot = state ?? process.env.AI_ESSENTIALS_STATE ?? join(home, '.ai-essentials', 'state');
-  const skills = checkSkills({ repo, state: stateRoot, now });
+  const skills = checkSkills({ repo, home, state: stateRoot, now });
   const context = checkContext({ repo });
   const hooks = checkHooks({ state: stateRoot, now });
   const verification = checkVerification({ state: stateRoot, now });
@@ -369,7 +397,7 @@ export function formatReport(report) {
   const sections = [
     [
       `Skills (usage log spans ${report.skills.logSpanDays} day(s))`,
-      ...report.skills.usage.map((skill) => `  ${skill.name.padEnd(usageWidth)}  ${String(skill.invocations).padStart(4)}  ${skill.lastUsed?.slice(0, 10) ?? 'never'}`),
+      ...report.skills.usage.map((skill) => `  ${skill.name.padEnd(usageWidth)}  ${String(skill.invocations).padStart(4)}  ${skill.off ? 'off' : (skill.lastUsed?.slice(0, 10) ?? 'never')}`),
     ],
     ['Always-on context (chars/4)', ...report.context.map((cost) => `  ${cost.tool.padEnd(7)} ~${cost.totalTokens} tokens from ${cost.items.length} source(s)`)],
     [`Hook errors (${HOOK_ERROR_WINDOW_DAYS} days)`, ...(Object.keys(report.hookErrors).length === 0 ? ['  none'] : Object.entries(report.hookErrors).map(([hook, count]) => `  ${hook}  ${count}`))],

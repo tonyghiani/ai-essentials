@@ -36,15 +36,10 @@ on purpose.
 
 ## React (frontend files only)
 
-Effect, dependency, and ref discipline is separate from component structure:
-
-- [rules/react-avoid-effects.mdc](rules/react-avoid-effects.mdc)
-- [rules/react-effects-dependencies.mdc](rules/react-effects-dependencies.mdc)
-- [rules/react-refs-dom.mdc](rules/react-refs-dom.mdc)
-
-These rules target `*.{tsx,jsx}` and paths under `components/`, `hooks/`, `pages/`, and `app/`. Skip them for backend-only or config-only changes.
-
-Claude Code loads the same material on demand via the `react-patterns` skill.
+Effect, dependency, and ref discipline lives in one place, the
+[react-patterns](skills/react-patterns/SKILL.md) skill, in every tool. Load it before writing or changing
+`useEffect`, `useLayoutEffect`, `useRef`, DOM access, or state that could be derived. Component structure is
+[rules/react-components.mdc](rules/react-components.mdc), which points at the skill from every `.tsx` and `.jsx` file.
 
 ## Skills (on demand)
 
@@ -65,7 +60,6 @@ Paths inside a skill resolve relative to that skill's own directory.
 | PR description | [skills/pr-description-template/SKILL.md](skills/pr-description-template/SKILL.md) |
 | GitHub issue draft | [skills/gh-issue-writer/SKILL.md](skills/gh-issue-writer/SKILL.md) |
 | Extract learnings from a YouTube video into a note, with setup candidates | [skills/learn-video/SKILL.md](skills/learn-video/SKILL.md) |
-| Edit a draft or audit it for AI prose, keeping the writer's voice | [skills/no-ai-slop/SKILL.md](skills/no-ai-slop/SKILL.md) |
 | API / contract review | [skills/api-contract-review/SKILL.md](skills/api-contract-review/SKILL.md) |
 | React render perf | [skills/react-perf/SKILL.md](skills/react-perf/SKILL.md) |
 | Accessibility audit | [skills/a11y-audit/SKILL.md](skills/a11y-audit/SKILL.md) |

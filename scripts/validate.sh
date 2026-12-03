@@ -112,6 +112,14 @@ while IFS= read -r phrase; do
   done
 done < <(awk '/^## Words and phrases/{on=1; next} /^## /{on=0} on' "$ROOT/rules/no-ai-prose.mdc" | grep -oE '`[^`]+`' | tr -d '`')
 
+# The pattern examples are written three times too; the same check keeps them in step.
+while IFS= read -r phrase; do
+  [[ -z "$phrase" ]] && continue
+  for summary in claude/CLAUDE.md codex/INSTRUCTIONS.md; do
+    grep -qF -- "\`$phrase\`" "$ROOT/$summary" || err "$summary is missing the pattern \`$phrase\` from rules/no-ai-prose.mdc"
+  done
+done < <(awk '/^## Patterns/{on=1; next} /^## /{on=0} on' "$ROOT/rules/no-ai-prose.mdc" | grep -oE '`[^`]+`' | tr -d '`')
+
 # Every agent must render for every tool, and read-only agents must stay read-only there.
 if command -v python3 &>/dev/null; then
   render_tmp="$(mktemp -d)"

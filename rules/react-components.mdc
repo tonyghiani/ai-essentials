@@ -5,8 +5,8 @@ globs:
   - "**/*.jsx"
 ---
 
-Effect, dependency, and ref discipline is not restated here. See react-avoid-effects.mdc,
-react-effects-dependencies.mdc, and react-refs-dom.mdc.
+Effect, dependency, and ref discipline is not restated here. Load the `react-patterns` skill before writing or
+changing `useEffect`, `useLayoutEffect`, `useRef`, DOM access, or state that could be derived.
 
 Project conventions win. Read the neighbouring files first.
 

@@ -94,7 +94,7 @@ Rules for the content:
 - **Claims are the speaker's, labelled as such.** Your own judgment goes only in Pushback and in the opening paragraph's verdict.
 - **Five to fifteen learnings** for an hour of dense content; fewer for a light one. If nothing clears the bar, write a short note saying so; that's a valid result.
 - **Setup candidates only where one really fits:** a learning that would change how an agent works in the user's setup (a convention to enforce, a procedure worth a skill, a failure mode worth an eval, a gotcha for an existing skill). Most learnings are knowledge for the user and get no row. Name an existing skill or rule as the target when one covers the area; look at the installed skills list before writing "new". Never edit the setup from this skill; memory-distill promotes candidates after the user approves them.
-- Follow the no-ai-prose rule. If the note reads like a marketing summary, run the no-ai-slop skill on it.
+- Follow the no-ai-prose rule. If the note reads like a marketing summary, rewrite it until it doesn't.
 
 ## Step 5: Index and report
 

@@ -134,9 +134,6 @@ Persistent instructions for the agent. Cursor uses `.mdc` with YAML frontmatter;
 |------|-------|--------------|
 | [`no-ai-prose.mdc`](rules/no-ai-prose.mdc) | Always on | Bans AI-flavoured writing patterns in all output |
 | [`numbered-replies.mdc`](rules/numbered-replies.mdc) | Always on | Maps numbered user replies to numbered questions |
-| [`react-avoid-effects.mdc`](rules/react-avoid-effects.mdc) | Frontend globs | Prefer deriving data and event handlers over `useEffect` |
-| [`react-effects-dependencies.mdc`](rules/react-effects-dependencies.mdc) | Frontend globs | `useEffect` dependency arrays and sync patterns |
-| [`react-refs-dom.mdc`](rules/react-refs-dom.mdc) | Frontend globs | Refs and direct DOM access in React |
 | [`typescript-style.mdc`](rules/typescript-style.mdc) | `**/*.ts(x)` | Naming, typing, control flow, comment intent |
 | [`project-structure.mdc`](rules/project-structure.mdc) | `**/*.ts(x)` | Feature folders, barrels, type placement, import paths |
 | [`react-components.mdc`](rules/react-components.mdc) | `**/*.{tsx,jsx}` | Component declaration, props, rendering, state placement |
@@ -161,7 +158,6 @@ Reusable workflows the agent loads on demand. Each skill lives in its own folder
 | [`deep-research`](skills/deep-research/) | "become the expert", "deep dive into" | Reads docs + code, produces a structured architecture report |
 | [`gh-issue-writer`](skills/gh-issue-writer/) | "write a GitHub issue", "gh issue" | Drafts formatted issue Markdown (does not create the issue) |
 | [`grill-me`](skills/grill-me/) | "grill me", "stress-test this plan" | Interviews you on a design until decisions are settled |
-| [`no-ai-slop`](skills/no-ai-slop/) | "de-slop this", "does this sound like AI" | Edits a draft for AI-prose patterns while keeping the writer's voice, or audits it without rewriting; a scanner does the mechanical pass |
 | [`pr-description-template`](skills/pr-description-template/) | "write a PR description" | PR body text from a fixed template; never opens the PR |
 | [`resolve-merge-conflicts`](skills/resolve-merge-conflicts/) | "fix the conflicts", "merge main into this branch" | Merges the PR base, resolves conflicts by intent, verifies scoped checks, commits and pushes |
 | [`review-pr`](skills/review-pr/) | "review pr", share a PR URL | Reviews a GitHub PR with copy-pasteable line comments (uses personal voice profile by default) |

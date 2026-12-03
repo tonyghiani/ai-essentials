@@ -16,7 +16,7 @@ so open those files only when you need a detail it leaves out. Read the matching
 | Components or hooks | `guidance/react-components.mdc` |
 | Server code, services, or routes | `guidance/node-api-patterns.mdc` |
 | Tests | `guidance/testing-style.mdc` |
-| React frontend code | `guidance/react-avoid-effects.mdc`, `guidance/react-effects-dependencies.mdc`, `guidance/react-refs-dom.mdc` |
+| `useEffect`, `useRef`, DOM access, derived state | the `react-patterns` skill |
 
 The `.mdc` frontmatter describes scope; Codex follows the rule bodies through these instructions. Skip
 React rules for backend-only or config-only changes. Project conventions win where they conflict with
@@ -55,6 +55,19 @@ Applies to **everything you emit as text**: chat replies, markdown, code comment
 - Conclusions that replay every heading. Land in 1-3 paragraphs.
 - Paragraphs that re-explain adjacent bullets.
 - Prerequisites or Table of Contents sections unless asked.
+
+**Patterns: say the thing instead**
+- Binary contrast (`It's not X, it's Y`, `not just X but Y`): state Y.
+- Throat-clearing and faux insight (`Here's the thing`, `Let me be clear`, `What most people get wrong`): start at the claim.
+- Colon reveals and rhetorical setups (`The best part:`, `The result?`, `Plot twist:`): write the plain sentence.
+- Importance puffery (`plays a vital role`, `stands as a testament`, `marks a pivotal moment`): give the plain fact.
+- Copula avoidance (`serves as`, `functions as`): use "is", or a verb that says what it does.
+- Weasel attribution (`Experts agree`, `studies show`): name the source or drop the claim.
+- Chatbot residue (`Great question`, `I hope this helps`): delete it.
+- A closing aphorism or metaphor: end on the last concrete sentence.
+- Every list in threes: keep the items that are true.
+
+**Editing someone else's draft.** Keep their voice, structure and strong lines. Never change code, commands, names, numbers, links or claims; where a sentence needs a fact you don't have, mark `[needs: …]` instead of inventing one. Make the smallest edit that removes the patterns.
 
 **Adjective rule.** If you reach for `simple`, `straightforward`, `robust`, `seamless`, or `powerful`, replace it with the specific reason it's good. Not "this is robust" but "this retries with backoff on partial failure".
 

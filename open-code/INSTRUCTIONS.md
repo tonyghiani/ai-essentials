@@ -12,7 +12,7 @@ Standing rules live in `~/.config/opencode/rules/`; read the rule whose globs ma
 | components or hooks | `rules/react-components.mdc` |
 | server code, services, routes | `rules/node-api-patterns.mdc` |
 | tests | `rules/testing-style.mdc` |
-| React frontend code | `rules/react-avoid-effects.mdc`, `rules/react-effects-dependencies.mdc`, `rules/react-refs-dom.mdc` |
+| `useEffect`, `useRef`, DOM access, derived state | the `react-patterns` skill |
 
 Skills live in `~/.config/opencode/skills/`, one directory per skill with a `SKILL.md` entry point. Use a skill when its description matches the task or you name it. Resolve skill-relative paths from the skill's own directory.
 

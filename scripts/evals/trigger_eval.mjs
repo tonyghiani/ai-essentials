@@ -159,14 +159,6 @@ export const TRIGGER_CASES = [
     nearMiss: 'Write a bash one-liner that downloads the audio of a YouTube video with yt-dlp.',
   },
   {
-    skill: 'no-ai-slop',
-    shouldTrigger: [
-      'De-slop this paragraph, it reads like ChatGPT: "In today\'s fast-paced world, our robust tool empowers teams to streamline workflows."',
-      'Does the README in this repo sound AI-written? Flag the patterns but don\'t rewrite it.',
-    ],
-    nearMiss: 'Write a short README for this repo explaining what src/sum.js does.',
-  },
-  {
     skill: 'resolve-merge-conflicts',
     shouldTrigger: [
       'Merge main into this branch and fix the conflicts.',
