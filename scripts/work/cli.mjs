@@ -13,6 +13,7 @@
  *   lesson --source <s> --route <r> --text <t> [--ref <url>]  record a lesson from a review comment or a failure
  *   task add <id> <title> | task pass <id> --evidence <text> | task list
  *                                                the branch's task ledger (see tasks.mjs)
+ *   line [--json] [--cwd <dir>]                  how the agent's PRs in this repo fared once open (see line.mjs)
  *
  * All output is JSON or a bare path so a skill can parse it.
  */
@@ -23,6 +24,7 @@ import { join } from 'node:path';
 import { defaultBase, git, repoRoot } from '../lib/repo.mjs';
 import { appendJsonl, statePath } from '../lib/state.mjs';
 import { createBranch, currentBranch, isAgentBranch, registerBranch, specDir } from './branches.mjs';
+import { formatReport, lineReport } from './line.mjs';
 import { addTask, passTask, readLedger } from './tasks.mjs';
 
 /** Where a lesson should end up; the memory-distill skill applies the routing. */
@@ -166,6 +168,15 @@ switch (command) {
     process.stdout.write(`${JSON.stringify(readLedger(dir), null, 2)}\n`);
     break;
   }
+  case 'line': {
+    const self = githubLogin();
+    if (root === null || self === undefined) {
+      fail('line needs a git repository and a gh login');
+    }
+    const report = lineReport({ root, self });
+    process.stdout.write(process.argv.includes('--json') ? `${JSON.stringify(report, null, 2)}\n` : formatReport(report));
+    break;
+  }
   default:
-    fail('usage: ai-work <branch|register|is-agent-branch|spec-dir|diff|logs|login|lesson|task> [options]');
+    fail('usage: ai-work <branch|register|is-agent-branch|spec-dir|diff|logs|login|lesson|task|line> [options]');
 }
