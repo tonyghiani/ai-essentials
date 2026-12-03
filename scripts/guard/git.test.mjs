@@ -214,7 +214,9 @@ describe('edit scope during a delivery', () => {
   it('allows edits inside the repository and the state directory, and refuses a sibling checkout', () => {
     assert.equal(checkEditScope({ filePath: 'src/a.ts', cwd: ctx.repo }).allow, true);
     assert.equal(checkEditScope({ filePath: join(stateDir(), 'specs', 'x', 'SPEC.md'), cwd: ctx.repo }).allow, true);
-    assert.equal(checkEditScope({ filePath: join(REPO_HOME, 'README.md'), cwd: ctx.repo }).allow, false);
+    // Not REPO_HOME itself: that checkout may be on an agent branch, which edit scope allows.
+    const sibling = join(dirname(REPO_HOME), `no-such-checkout-${process.pid}`, 'README.md');
+    assert.equal(checkEditScope({ filePath: sibling, cwd: ctx.repo }).allow, false);
   });
 });
 
