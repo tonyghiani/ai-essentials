@@ -22,7 +22,6 @@
         "./skills/brainstorm",
         "./skills/web-research",
         "./skills/tdd",
-        "./skills/branch-refactor-planner",
         "./skills/pr-description-template",
         "./skills/gh-issue-writer",
         "./skills/no-ai-slop",
@@ -33,8 +32,7 @@
         "./skills/dep-size",
         "./skills/react-perf",
         "./skills/react-patterns",
-        "./skills/api-contract-review",
-        "./skills/daily-triage"
+        "./skills/api-contract-review"
       ]
     }
   ]

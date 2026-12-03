@@ -49,8 +49,9 @@ Keep `<spec-dir>/implementation-notes.md` from here on: one line per place you d
 
 ### 2. Implement
 
-- Tests follow the test-value rule. Add a test only for behaviour that can break and is worth protecting, and use `tdd` for it: write the failing test, read the failure, then implement the minimum. A change with no behaviour worth a test (config, constants, wiring, rename, docs) gets none; say so in the report with the reason. Extend an existing test before adding a file. CI runs cost money, so the right number of new tests is often small.
-- Apply the style rules that match the files you touch (TypeScript, React components, server code, tests).
+- Every skill this procedure names is loaded by name (in Claude Code, through the Skill tool) and followed from its file when its trigger matches, never applied from memory. The invocation is the only record that it ran.
+- Tests follow the test-value rule. Add a test only for behaviour that can break and is worth protecting, and load `tdd` for it: write the failing test, read the failure, then implement the minimum. A change with no behaviour worth a test (config, constants, wiring, rename, docs) gets none; say so in the report with the reason. Extend an existing test before adding a file. CI runs cost money, so the right number of new tests is often small.
+- Apply the style rules that match the files you touch (TypeScript, React components, server code, tests). Before writing or changing a `useEffect`, `useLayoutEffect`, `useRef`, DOM access, or state that could be derived, load `react-patterns`.
 - Stay inside the task's files. Anything else you notice becomes a follow-up note, not a change.
 - Commit in small, coherent steps with the user's configured identity. Messages are plain: what changed and why. No trailers, no tool names (the no-tool-credit rule).
 
@@ -70,7 +71,7 @@ If the first working version is clumsy (much larger than the task needs, special
 
 ### 4. Specialist checks
 
-Run the ones the diff calls for: `dep-size` for a new dependency, `a11y-audit` for interactive UI, `i18n-sweep` for user-facing strings, `react-perf` for render-heavy components, `api-contract-review` for contracts. If a check surfaces an always-ask class (the always-ask classes), stop and ask.
+Run the ones the diff calls for: `dep-size` for a new dependency, `a11y-audit` for interactive UI, `i18n-sweep` for user-facing strings, `react-perf` for render-heavy components, `api-contract-review` for contracts. Load each by name and run it as its file says. In the report, name the ones you ran, and for each that could have applied but didn't, the reason ("no user-facing strings, so no `i18n-sweep`"). If a check surfaces an always-ask class (the always-ask classes), stop and ask.
 
 ### 5. Review with fresh context
 

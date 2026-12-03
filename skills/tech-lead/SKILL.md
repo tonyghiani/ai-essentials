@@ -103,6 +103,8 @@ If so, decide and move on. If the class is always-ask, ask even when a precedent
 
 Decide who does each piece by looking at it, not by asking the user whether to delegate.
 
+**A skill named here is loaded, never recalled.** When a row's trigger matches, invoke that skill by name (in Claude Code, through the Skill tool) and follow its file, and do the same for `deep-research` and `verify-contract` in intake. Working from memory of a skill drops the steps that make it worth running, and the invocation is the only record that it ran. When a row could have applied and you skipped it, give the reason in the report: "no new dependency, so no `dep-size`".
+
 | The piece | Who |
 |---|---|
 | Implementing a task | You, using the `deliver` skill. Tests only for behaviour worth protecting (the test-value rule), test-first with `tdd` when you add one; no padding, because CI runs cost money |
@@ -112,6 +114,7 @@ Decide who does each piece by looking at it, not by asking the user whether to d
 | Interactive UI, forms, modals | `a11y-audit` |
 | User-facing strings | `i18n-sweep` |
 | Render-heavy components | `react-perf` |
+| Writing or changing `useEffect`, `useLayoutEffect`, `useRef`, DOM access, or state that could be derived | `react-patterns`, before the code is written |
 | Route, plugin contract, schema or exported API | `api-contract-review`, and ask (class `api-contract`) |
 | ES\|QL queries | the `esql-expert` agent |
 | Proving runtime behaviour | `verify-app` (reuses a running instance; before and after table) |

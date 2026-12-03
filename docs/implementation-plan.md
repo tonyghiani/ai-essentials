@@ -183,7 +183,6 @@ Each item names where it came from and where it lives. All of it is project-agno
 | Plan for review: decisions first, blind-spot pass, one question at a time, deviation log | HumanLayer research, plan, implement; Boris's July tips | `tech-lead` step 2, `deliver` implementation notes |
 | Effort per phase | Boris (interview high, mechanical low) | `effort` in skill frontmatter |
 | Compact before the window fills | Boris | `autoCompactWindow: 400000` |
-| End-of-day agents that only write reports | Mitchell Hashimoto | `ai-triage`, `skills/daily-triage`, `setup/install.sh --triage` |
 | Pass/fail task list the agent may only flip with evidence | Anthropic's long-running harness | `ai-work task`, enforced by the Stop gate in unattended runs |
 | Native worktrees for interactive parallel work | Claude Code docs | Guide section 5 |
 | Pairwise comparison of two attempts | Boris: tournaments beat absolute scoring; "scrap it and do it elegantly" | `skills/best-of-two`, `agents/judge.md`; `deliver` re-implements a clumsy first version |
@@ -204,7 +203,7 @@ Source: the claude.dev post "Spending your effort". Effort buys verification and
 
 | Level | Used for | Where it is set |
 |---|---|---|
-| low | Mechanical, self-checking work: drafting text, opening the PR, a CI round, quizzes, memory proposals, convention checks, the read-only triage | `effort: low` on `gh-issue-writer`, `pr-description-template`, `open-draft-pr`, `ci-babysit`, `explain-pr`, `memory-distill`; `convention-checker` agent; `ai-triage --effort` default |
+| low | Mechanical, self-checking work: drafting text, opening the PR, a CI round, quizzes, memory proposals, convention checks | `effort: low` on `gh-issue-writer`, `pr-description-template`, `open-draft-pr`, `ci-babysit`, `explain-pr`, `memory-distill`; `convention-checker` agent |
 | medium | Everyday work and implementation | `effortLevel` in `claude/settings.reference.json`; `effort: medium` on `deliver`, `review-pr` |
 | high | Verification, review, planning and interviews; unattended runs | `effort: high` on `tech-lead`, `grill-me`, `brainstorm`, `web-research`, `review-team`; `reviewer`, `skeptic`, `judge` agents; `ai-delegate` and `ai-fanout --effort` default |
 | max | Opt-in only, for a hard fully autonomous build or a security audit | `ai-delegate --effort max`, or `/effort max` in a session |
@@ -282,7 +281,6 @@ that names a specific repo's command is a defect.
 | `deep-research` | Intake, when the task touches an unfamiliar area | Routed by the tech lead; no change |
 | `marco-code-style`, `rules/*`, `react-patterns` | Style authority during implementation | No change. `marco-code-style` is personal by design and says project conventions win |
 | `react-perf`, `a11y-audit`, `i18n-sweep`, `dep-size`, `api-contract-review` | Specialist checks the tech lead triggers by diff content: new dependency, interactive UI, user-facing strings, render-heavy components, route or contract changes | Add a "when the tech lead invokes you" note; `api-contract-review` also marks the change as always-ask |
-| `branch-refactor-planner` | Optional cleanup pass after checks are green | No change |
 | `review-team` | Pre-merge review on large diffs, not the inner loop | Select reviewers by diff content (skip `observability-expert` when no observability code is touched); add "when not to use" |
 | `review-pr`, `review-pr-comments` | Reviewing others' PRs (drafts for you to post); comments on yours are triaged, implemented, pushed, answered and resolved without a second prompt | `review-pr-comments` gained an act phase; pointer to the no-attribution rule |
 | `pr-description-template` | Writes the PR body text only | Add the no-attribution rule; no PR creation, as today |

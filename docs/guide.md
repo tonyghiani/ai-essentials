@@ -345,9 +345,7 @@ Every skill works in any of the three tools. Say the name or what you want.
 | Prove a change in the running app | `verify-app` | Reuses an instance already running; before and after table against a baseline checkout |
 | Two attempts at a risky task | `best-of-two` | Two `ai-delegate --task` runs and the `judge` agent; twice the cost |
 | Make sure you can defend an agent PR | `/explain-pr` | Short explanation, then a quiz; never marks the PR ready |
-| What to hand off tomorrow | `ai-triage` | Read-only report; `setup/install.sh --triage` schedules it for 18:00 on weekdays |
 | What the setup costs and what goes unused | `ai-checkup` | Skill usage, always-on tokens per tool, hook errors, stale memory |
-| A cleanup plan for a branch | `branch-refactor-planner` | Prioritised list; does not edit |
 | Write a PR description only | `pr-description-template` | Text only, never opens the PR |
 | Draft a GitHub issue | `gh-issue-writer` | Text only; never files it |
 | Keep what's useful from a YouTube video | `learn-video` | Needs `yt-dlp`. Notes go to `~/learnings` (`AI_LEARNINGS_DIR` overrides); `memory-distill` picks up their setup candidates |

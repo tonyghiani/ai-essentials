@@ -58,7 +58,6 @@ Paths inside a skill resolve relative to that skill's own directory.
 | Multi-perspective code review | [skills/review-team/SKILL.md](skills/review-team/SKILL.md) |
 | GitHub PR review | [skills/review-pr/SKILL.md](skills/review-pr/SKILL.md) |
 | Triage PR review comments | [skills/review-pr-comments/SKILL.md](skills/review-pr-comments/SKILL.md) |
-| Branch refactor plan | [skills/branch-refactor-planner/SKILL.md](skills/branch-refactor-planner/SKILL.md) |
 | Architecture deep dive | [skills/deep-research/SKILL.md](skills/deep-research/SKILL.md) |
 | Plan stress-test | [skills/grill-me/SKILL.md](skills/grill-me/SKILL.md) |
 | Brainstorm options for a feature, architecture or topic | [skills/brainstorm/SKILL.md](skills/brainstorm/SKILL.md): sessions and ADRs in `~/brainstorms` |
@@ -82,7 +81,6 @@ Paths inside a skill resolve relative to that skill's own directory.
 | Prove a change in the running app, reusing an instance already up | [skills/verify-app/SKILL.md](skills/verify-app/SKILL.md) |
 | Two attempts at a risky task, judged pairwise | [skills/best-of-two/SKILL.md](skills/best-of-two/SKILL.md) |
 | Quiz the user on an agent PR before it leaves draft | [skills/explain-pr/SKILL.md](skills/explain-pr/SKILL.md) |
-| Read-only end-of-day triage report (scheduled `ai-triage`) | [skills/daily-triage/SKILL.md](skills/daily-triage/SKILL.md) |
 
 ## Agents (delegated workers)
 
@@ -123,7 +121,6 @@ Hand an agent a ticket and get back a verified draft PR. Design and rationale:
 | App verification | `ai-verify --app-status\|--app-start\|--app-stop` (`scripts/verify/app.mjs`) |
 | Evals of the setup itself | `scripts/evals/`: `run.mjs --self-test` (delivery behaviour), `review_eval.mjs` (reviewers catch planted defects), `trigger_eval.mjs` (skills fire on the right prompts) |
 | Setup health | `ai-checkup` (skill usage, always-on token cost, hook errors, stale memory) |
-| End-of-day triage | `ai-triage` (`scripts/triage.sh`), scheduled by `setup/install.sh --triage` |
 | Install, merge into live configs, check | `setup/install.sh --all --config-write --doctor`; also links the `ai-*` commands into `~/.local/bin` |
 | Claude Code plugin for teammates | `.claude-plugin/` (portable skills, the four review agents, hooks, `bin/` commands); `claude plugin validate .` runs in `validate.sh` |
 

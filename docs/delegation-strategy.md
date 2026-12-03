@@ -66,7 +66,6 @@ one task. Inside a task, use a subagent only for a fresh reviewer, noisy output,
 | `skills/tdd` | Stage 2, implement test-first when the repo has tests (Boris: tests first, confirm they fail) | None; `deliver` calls it |
 | `rules/*`, `marco-code-style`, `react-patterns` | Style authority during implementation | None. Optional: path-scoped copies in `.claude/rules/` so they load only for matching files |
 | `skills/review-team` | Pre-merge review on large diffs only (six reviewers is expensive) | Document "when not to use"; inner loop uses the cheap reviewer below |
-| `skills/branch-refactor-planner` | Optional cleanup pass after green | None |
 | `skills/pr-description-template` | Final stage, output text only | None; `gh pr create` stays an ask-rule |
 | `skills/resolve-merge-conflicts` | Called by the CI/PR babysitter loop | Note that its push step is allowed only when the user invoked it |
 | `skills/review-pr`, `review-pr-comments` | Reviewing others' PRs; handling comments on mine end to end (implement, push, reply, resolve) | None |

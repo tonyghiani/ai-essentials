@@ -28,9 +28,7 @@ correctness and robustness only. When the review runs inside a delivery that
 has a spec, the `reviewer` agent replaces Adversarial: it covers correctness and
 also checks the change against the spec.
 
-There is no Code Quality persona: style is the convention checker's job, and a
-refactoring plan is the `branch-refactor-planner` skill's, run on its own when
-the user wants one.
+There is no Code Quality persona: style is the convention checker's job.
 
 Paths are relative to **this skill's own directory**, wherever the tool
 installed it. If a read fails, `ls` the skill directory rather than guessing.

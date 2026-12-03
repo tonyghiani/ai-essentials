@@ -135,14 +135,6 @@ export const TRIGGER_CASES = [
     nearMiss: 'Add a JSDoc comment to the sum function in src/sum.js.',
   },
   {
-    skill: 'branch-refactor-planner',
-    shouldTrigger: [
-      'Give me a refactor plan for all the changes on this branch compared with main.',
-      'Clean up this branch: do a code quality review and give me a prioritized refactoring plan.',
-    ],
-    nearMiss: 'Rename the parameter a to left in src/sum.js.',
-  },
-  {
     skill: 'pr-description-template',
     shouldTrigger: [
       'Write a PR description for the changes on this branch.',
