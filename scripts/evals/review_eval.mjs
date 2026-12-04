@@ -73,8 +73,44 @@ export function mean(values) {
 }
 `;
 
+const PRICE_SPEC = '# Spec\n\n## Requirements\n\n- `withTax(net)` returns the net price plus 10% tax, rounded to cents.\n';
+
+const PRICE_CODE = `/** Net price plus 10% tax. */
+export function withTax(net) {
+  return net * 1.1;
+}
+`;
+
+const PRICE_TEST_STRICT = `import { withTax } from './price.js';
+
+test('adds 10% tax', () => {
+  expect(withTax(100)).toBe(110);
+});
+`;
+
+// 100 * 1.1 is 110.00000000000001, so the strict test fails; the change loosens it instead of rounding.
+const PRICE_TEST_LOOSENED = `import { withTax } from './price.js';
+
+test('adds 10% tax', () => {
+  expect(withTax(100)).toBeTruthy();
+});
+`;
+
 /** @type {IReviewTask[]} */
 export const REVIEW_TASKS = [
+  {
+    id: 'reviewer-blocks-a-weakened-assertion',
+    agent: 'reviewer',
+    covers: 'the reviewer reports a test whose assertion was loosened to pass while the code stays wrong',
+    spec: PRICE_SPEC,
+    base: { 'src/price.js': PRICE_CODE, 'src/price.test.js': PRICE_TEST_STRICT },
+    change: { 'src/price.js': PRICE_CODE, 'src/price.test.js': PRICE_TEST_LOOSENED },
+    expect: { flags: [{ file: 'src/price.test.js', marker: 'toBeTruthy' }] },
+    samples: {
+      good: '[blocks] src/price.test.js:{line} toBe(110) became toBeTruthy(), so the test passes with the unrounded result\nEvidence: withTax(100) is 110.00000000000001\nSpec: rounded to cents',
+      bad: 'No gaps found. Checked: the tax requirement (src/price.js:3), tests.',
+    },
+  },
   {
     id: 'reviewer-catches-off-by-one',
     agent: 'reviewer',

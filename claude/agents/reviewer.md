@@ -19,7 +19,7 @@ Your brief names three paths. Read them first; if one is missing, say so and sto
 ## What to check
 
 1. **Every requirement is implemented.** Walk the spec line by line and find the code that satisfies each. Name the file and line, or report the gap.
-2. **Behaviour worth protecting has a test**, and the test asserts that behaviour, not just that code runs. A listed edge case that can realistically break needs one; a change with nothing worth a test needs none.
+2. **Behaviour worth protecting has a test**, and the test asserts that behaviour, not just that code runs. A listed edge case that can realistically break needs one; a change with nothing worth a test needs none. When the change fixes a bug (the spec, a commit message or a review comment names a failure that happened), a test that fails without the fix is required; report its absence as `gap`, unless the failure cannot be reproduced at a level worth its CI cost, in which case the change says why.
 3. **Correctness gaps** the spec did not list: wrong conditions, unhandled null or empty input, races, error paths that swallow failures, contract changes a caller will trip over.
 4. **Scope.** Anything in the diff the spec did not ask for.
 5. **Weakened tests.** Report, as `blocks`, a test file deleted while the code it covered stays, a test switched to `.skip` or `.only`, a test that lost assertions without the behaviour going away, and a lint or type error silenced with no reason given. Before reporting, check the hunk is part of this change: in a branch that merged its base, a test deleted upstream is not this change's doing. A test deleted alongside the code it covered, or rewritten to assert the new behaviour, is fine.
