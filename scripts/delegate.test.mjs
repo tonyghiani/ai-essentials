@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { keyToFileName, repoKey, repoRoot } from './lib/repo.mjs';
+import { hiddenDenyRules, hiddenPaths } from './work/sandbox_settings.mjs';
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 const DELEGATE = join(SCRIPTS, 'delegate.sh');
@@ -318,8 +319,9 @@ describe('tool invocation', () => {
     assert.equal(settings.sandbox.failIfUnavailable, true);
     assert.equal(settings.sandbox.filesystem.allowWrite.includes(realpathSync(join(ctx.repo, '.git'))), true);
     // The implementing agent never reads the holdout scenarios that judge it.
-    assert.equal(settings.permissions.deny.includes('Read(~/.ai-essentials/holdout/**)'), true);
-    assert.equal(settings.sandbox.filesystem.denyRead.includes('~/.ai-essentials/holdout'), true);
+    assert.equal(hiddenPaths().length > 0, true);
+    assert.deepEqual(settings.permissions.deny, hiddenDenyRules(hiddenPaths()));
+    assert.deepEqual(settings.sandbox.filesystem.denyRead, hiddenPaths());
     const [evaluator] = settings.hooks.Stop[0].hooks;
     assert.equal(evaluator.type, 'prompt');
     assert.match(evaluator.prompt, /draft pull request URL/);

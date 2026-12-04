@@ -35,7 +35,7 @@ import { defaultBase, git, repoRoot } from '../lib/repo.mjs';
 import { appStart, appStatus, appStop } from '../verify/app.mjs';
 import { currentBranch, registeredBase } from '../work/branches.mjs';
 import { ledgerEnforced } from '../work/tasks.mjs';
-import { DIFF_FILE, RESULT_FILE, SCENARIOS_FILE, fileHash, holdoutScore, readScenarios, readWritten, writeMeta } from './store.mjs';
+import { DIFF_FILE, RESULT_FILE, SCENARIOS_FILE, clearFinished, fileHash, holdoutScore, readScenarios, readWritten, writeMeta } from './store.mjs';
 
 /** Caps agreed for the hidden processes: at most about 4 USD of holdout work per spec. */
 const WRITE_CAPS = { maxTurns: 15, budgetUsd: 1 };
@@ -167,6 +167,8 @@ function write(root, branch) {
     process.exit(2);
   }
   mkdirSync(existing.dir, { recursive: true });
+  // A rewrite starts unfinished: no meta.json until it succeeds, and no score judged against the old scenarios.
+  clearFinished(existing.dir);
   const run = runHidden({ root, dir: existing.dir, prompt: writePrompt({ spec, root, dir: existing.dir }), tools: ['Read', 'Grep', 'Glob', 'Write'], caps: WRITE_CAPS });
   const written = readWritten(existing.dir);
   if (!run.ok || written.length === 0) {
@@ -244,14 +246,17 @@ async function judge(root, branch) {
   let outcome;
   try {
     outcome = judgeRun({ root, dir, meta, base, mode });
-  } catch (error) {
-    outcome = { error: `the judge's result could not be read: ${error instanceof Error ? error.message : String(error)}` };
+  } catch {
+    // The error text can quote the result file, which holds verdicts: never print it.
+    outcome = { error: 'the judge run failed or wrote a result that is not valid JSON' };
   } finally {
     if (mode.started) {
       await appStop({ cwd: root });
     }
   }
   if ('error' in outcome) {
+    // Whatever the hidden process left is not a judgement this command vouches for.
+    rmSync(join(dir, RESULT_FILE), { force: true });
     fail(outcome.error);
   }
   const score = process.argv.includes('--print-score') ? { score: holdoutScore(root, branch) } : {};
@@ -289,14 +294,14 @@ function judgeRun({ root, dir, meta, base, mode }) {
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [command] = process.argv.slice(2);
+  const rewrites = command === 'write' && process.argv.includes('--force');
+  if (ledgerEnforced() && (command !== 'write' || rewrites)) {
+    fail('inside an unattended run only a plain `ai-holdout write` is allowed; ai-delegate judges after the agent stops', 3);
+  }
   const root = repoRoot(flagValue('--cwd') ?? process.cwd());
   const branch = root === null ? null : currentBranch(root);
   if (root === null || branch === null) {
     fail('not on a branch inside a git repository');
-  }
-  const rewrites = command === 'write' && process.argv.includes('--force');
-  if (ledgerEnforced() && (command !== 'write' || rewrites)) {
-    fail('inside an unattended run only a plain `ai-holdout write` is allowed; ai-delegate judges after the agent stops', 3);
   }
   if (command === 'write') {
     write(/** @type {string} */ (root), /** @type {string} */ (branch));

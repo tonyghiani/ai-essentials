@@ -327,7 +327,7 @@ export function formatReport(report) {
   const lines = [`Repos: ${report.repos.join(', ') || 'no GitHub remote'}`];
   if (report.baselineBefore === null) {
     lines.push('No agent branches recorded for this repo.');
-  } else if (report.summary.agent.prs === 0) {
+  } else if (report.summary.agent.prs === 0 && report.errors.length === 0) {
     lines.push('Agent branches are recorded, but none has a PR of yours yet.');
   }
   const row = (label, summary) =>

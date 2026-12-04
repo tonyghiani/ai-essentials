@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { pickMode } from './cli.mjs';
+
+const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url));
+
+describe('ai-holdout inside an unattended run', () => {
+  it('refuses to judge, score or rewrite, so the implementing agent never iterates against its holdout', () => {
+    for (const args of [['judge'], ['judge', '--print-score'], ['score'], ['write', '--force', '--spec', 'SPEC.md']]) {
+      const result = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, AI_ESSENTIALS_ENFORCE_LEDGER: '1' } });
+      assert.equal(result.status, 3, `${args.join(' ')}: ${result.stderr}`);
+    }
+  });
+});
 
 const ROOT = '/repo';
 const PORT = 41234;

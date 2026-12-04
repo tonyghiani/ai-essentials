@@ -14,7 +14,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { holdoutDir } from '../lib/holdout.mjs';
 
@@ -90,6 +90,16 @@ export function readWritten(dir) {
 }
 
 /**
+ * Forget the last finished write and its judgement, before a rewrite.
+ *
+ * @param {string} dir
+ */
+export function clearFinished(dir) {
+  rmSync(join(dir, META_FILE), { force: true });
+  rmSync(join(dir, RESULT_FILE), { force: true });
+}
+
+/**
  * @param {string} dir
  * @param {Record<string, unknown>} meta
  */
@@ -123,6 +133,13 @@ export function holdoutScore(root, branch) {
     return null;
   }
   /** @type {IHoldoutResult} */
-  const result = JSON.parse(readFileSync(path, 'utf8'));
-  return { ...scoreOf(scenarios, result.scenarios), mode: result.mode };
+  let result;
+  try {
+    result = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    // A result the judge left half-written is no score; ai-work line must still print the rest.
+    return null;
+  }
+  // Only a result the judge command finished carries its mode; a raw one from a killed run does not count.
+  return typeof result.mode === 'string' && Array.isArray(result.scenarios) ? { ...scoreOf(scenarios, result.scenarios), mode: result.mode } : null;
 }

@@ -65,5 +65,6 @@ describe('findFollowUp', () => {
   it('flags a revert that names the PR even when it lists no files, and not one naming a longer number', () => {
     assert.equal(findFollowUp(MERGED, [later({ number: 300, title: 'Revert "Skip empty rules" (#100)', files: [] })]), 300);
     assert.equal(findFollowUp(MERGED, [later({ number: 300, title: 'Revert "Retry rules" (#1001)', files: [] })]), null);
+    assert.equal(findFollowUp(MERGED, [later({ number: 300, title: 'Revert "Skip empty rules"', files: [] })]), 300);
   });
 });
