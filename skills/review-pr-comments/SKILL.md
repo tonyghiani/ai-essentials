@@ -20,6 +20,7 @@ Paths below are relative to this skill's directory.
 The user provides:
 1. One or more GitHub PR comment links (e.g. `https://github.com/org/repo/pull/123#discussion_r456`)
 2. Optionally, the PR URL itself
+3. A review body link (`...#pullrequestreview-<id>`) is also accepted; see the edge cases.
 
 Extract `OWNER/REPO`, `PR_NUMBER`, and any comment/discussion IDs from the links.
 
@@ -199,6 +200,7 @@ Record before replying, and say which lessons you recorded in the final report. 
 ## Edge cases
 
 - **The user asks for a report only** ("don't address them", "just give me a report", "nor comment"): stop after the triage. Do not implement, commit, push, reply or resolve, and do not record lessons. The triage output is the whole job.
+- **A review body** (link ends `#pullrequestreview-<id>`): fetch it with `gh api repos/$OWNER/$REPO/pulls/$PR_NUMBER/reviews/<id>`. Split a numbered or bulleted body into separate items and triage each one. A review body has no thread and nothing to resolve, so reply with one top-level comment (`gh pr comment $PR_NUMBER --repo $OWNER/$REPO --body "<reply>"`) listing what each item got, the commit SHA or the push back.
 - **Comment links from multiple PRs:** process each PR separately.
 - **Deleted or outdated comments:** note them as stale and skip.
 - **Comment threads:** read the full thread before rendering a verdict.
