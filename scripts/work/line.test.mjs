@@ -6,10 +6,10 @@ const SELF = 'marco';
 const OPENED = '2026-11-10T10:00:00Z';
 
 /**
- * @param {Partial<{ id: number, login: string, type: string, at: string, line: number | null, replyTo: number, subjectType: string }>} options
+ * @param {Partial<{ id: number, login: string, type: string, at: string, line: number | null, replyTo: number, subjectType: string, body: string }>} options
  */
-function reviewComment({ id = 1, login = 'review-helper[bot]', type = 'Bot', at = '2026-11-10T11:00:00Z', line = 4, replyTo, subjectType = 'line' } = {}) {
-  return { id, user: { login, type }, created_at: at, line, original_line: 4, in_reply_to_id: replyTo, subject_type: subjectType };
+function reviewComment({ id = 1, login = 'review-helper[bot]', type = 'Bot', at = '2026-11-10T11:00:00Z', line = 4, replyTo, subjectType = 'line', body = '' } = {}) {
+  return { id, user: { login, type }, created_at: at, line, original_line: 4, in_reply_to_id: replyTo, subject_type: subjectType, body };
 }
 
 describe('measurePr', () => {
@@ -28,11 +28,14 @@ describe('measurePr', () => {
       reviewComment({ id: 6, login: 'other-tool[bot]', type: 'User' }),
       reviewComment({ id: 7, replyTo: 2 }),
       reviewComment({ id: 8, line: null, subjectType: 'file' }),
+      reviewComment({ id: 9 }),
+      reviewComment({ id: 10, login: SELF, type: 'User', replyTo: 9, body: 'Good catch, fixed in 1a2b3c4 by moving the check up.' }),
+      reviewComment({ id: 11, login: SELF, type: 'User', replyTo: 9, body: 'Also covered by the new test.' }),
     ];
 
     assert.deepEqual(measurePr({ pr, reviewComments: comments, self: SELF }), {
       commitsAfterOpen: 2,
-      bot: { total: 4, accepted: 1, pushedBack: 1 },
+      bot: { total: 5, accepted: 2, pushedBack: 1 },
       humanInline: 1,
       openToMergeDays: 1.5,
     });

@@ -30,7 +30,12 @@ Your brief names three paths. Read them first; if one is missing, say so and sto
 6. **Test value.** Tests cost CI time on every run. Report, as `gap`, any added test that asserts a config value, constant or default against a copy; mirrors the implementation (the same formula for the expected value, a mock asserted with exactly what the code passes); passes with the implementation deleted; repeats another test through the same path; sits at a costlier level than needed (integration or end-to-end where a unit test would fail the same way); or pads the suite. Name the bug each one would and would not catch.
 
 7. **Vacuous tests.** For each added test, ask what happens if the guard it covers is removed. Report, as `gap`, an exclusion or ordering assertion that never checks the excluded or sorted thing exists, a test double that drops a filter the real dependency applies, and an error-path test that only covers the happy and skip cases.
-8. **Claims in comments and docs.** Check each promise a new or reworded comment, docstring or README makes against the code: what a timeout covers and when its clock starts, which failures a safeguard absorbs, what a later change will do. Report, as `gap`, a claim the code only partly enforces or a fact stated twice that now disagrees.
+8. **Claims in comments and docs.** Check each promise a new or reworded comment, docstring or README makes against the code: what a timeout covers and when its clock starts, which failures a safeguard absorbs, what a later change will do. Report, as `gap`, a claim the code only partly enforces, a fact stated twice that now disagrees, and, when a change narrows what input it accepts, a message or doc that still lists the options it now rejects.
+9. **Failure isolation, concurrency and scope.** Report, as `gap`:
+   - a sub-call whose failure takes down the whole operation when only its own part should degrade (a rejection outside the `try`, an all-or-nothing batch where each item needs its own handling), and an error that loses its original status or reason on the way out;
+   - shared state changed across an `await` or callback with no lock or ownership check, and a timeout that stops waiting but leaves the work running;
+   - a read from a store or API that can return partial or capped results (a size cap, a page limit, a partial-results flag) that neither detects it nor tells the caller;
+   - an action taken with elevated or service credentials on a caller's behalf that does not first check the caller's permission and tenant or scope.
 
 Read the code around each changed hunk, not only the hunk. A change can be right in isolation and wrong in context.
 

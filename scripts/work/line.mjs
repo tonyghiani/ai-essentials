@@ -29,6 +29,8 @@ const GH_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
 const PR_LIST_LIMIT = 200;
 const REVERT_LIST_LIMIT = 100;
 const BASELINE_SIZE = 40;
+/** A reply that takes the finding: it agrees, or points at the commit that fixed it. */
+const AGREEING_REPLY = /^\s*(good catch|agreed|fair|fixed|done|addressed|nice catch)\b|\bfixed in\b/i;
 /** Listed for every PR. Files and commits are fetched per PR: in a list query they exceed GitHub's GraphQL node limit. */
 const PR_FIELDS = 'number,title,url,headRefName,createdAt,mergedAt,state';
 
@@ -47,8 +49,11 @@ export function authorKind(user, self) {
 /**
  * A bot comment counts as accepted when the code under it changed afterwards
  * (GitHub sets its `line` to null: the comment is outdated), and as pushed back
- * when the code stayed and the user replied in its thread. Anything else was
- * left unanswered. `position` is no signal: GitHub reports it as 1 throughout.
+ * when the code stayed and the user replied in its thread. A first reply that
+ * agrees or names the fix ("Good catch", "Fixed in <sha>") is accepted too: the
+ * fix often lands outside the commented lines, so the comment never goes
+ * outdated. Anything else was left unanswered. `position` is no signal: GitHub
+ * reports it as 1 throughout.
  * Only a thread's first comment counts: a bot's reply in a thread is not a new
  * finding. File-level comments have no line at all, so their outcome is unknown
  * and they are left out.
@@ -58,18 +63,20 @@ export function authorKind(user, self) {
  * @returns {{ comment: IReviewComment, reply: string | null, outcome: 'accepted' | 'pushed-back' | 'unanswered' }[]}
  */
 function botOutcomes(reviewComments, self) {
+  // The first reply carries the verdict; later ones in the thread are follow-up talk.
   const replies = new Map(
     reviewComments
-      .filter((comment) => authorKind(comment.user, self) === 'self' && comment.in_reply_to_id !== undefined && comment.in_reply_to_id !== null)
+      .filter((comment) => authorKind(comment.user, self) === 'self' && comment.in_reply_to_id != null)
+      .toReversed()
       .map((comment) => [comment.in_reply_to_id, comment.body ?? '']),
   );
   return reviewComments
     .filter((comment) => authorKind(comment.user, self) === 'bot' && comment.in_reply_to_id == null && comment.subject_type !== 'file')
-    .map((comment) => ({
-      comment,
-      reply: replies.get(comment.id) ?? null,
-      outcome: comment.line === null ? 'accepted' : replies.has(comment.id) ? 'pushed-back' : 'unanswered',
-    }));
+    .map((comment) => {
+      const reply = replies.get(comment.id) ?? null;
+      const outcome = comment.line === null || (reply !== null && AGREEING_REPLY.test(reply)) ? 'accepted' : reply === null ? 'unanswered' : 'pushed-back';
+      return { comment, reply, outcome };
+    });
 }
 
 /**
