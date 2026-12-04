@@ -18,9 +18,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { holdoutDir } from '../lib/holdout.mjs';
 
+/** The scenarios the author writes: `## S1` headings, each with a `- covers:` line. */
 export const SCENARIOS_FILE = 'scenarios.md';
 const META_FILE = 'meta.json';
+/** The judge's verdict per scenario, rewritten by `ai-holdout judge` with mode and cost. */
 export const RESULT_FILE = 'holdout.json';
+/** The branch diff the judge reads. */
 export const DIFF_FILE = 'diff.patch';
 
 const SCENARIO_HEADING = /^## (S\d+)\b/;
@@ -63,16 +66,27 @@ export function fileHash(path) {
  * @param {string} root
  * @param {string} branch
  * @returns {{ dir: string, scenarios: { id: string, covers: string[] }[] | null, meta: { specHash: string, spec: string, writtenAt: string } | null }}
+ *   `scenarios` is null until a write finished: meta.json is written last, and only with at least one scenario.
  */
 export function readScenarios(root, branch) {
   const dir = holdoutDir(root, branch);
   const path = join(dir, SCENARIOS_FILE);
   const metaPath = join(dir, META_FILE);
+  const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : null;
   return {
     dir,
-    scenarios: existsSync(path) ? parseScenarios(readFileSync(path, 'utf8')) : null,
-    meta: existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : null,
+    scenarios: meta !== null && existsSync(path) ? parseScenarios(readFileSync(path, 'utf8')) : null,
+    meta,
   };
+}
+
+/**
+ * @param {string} dir
+ * @returns {{ id: string, covers: string[] }[]} What the author just wrote, before meta.json marks the write finished.
+ */
+export function readWritten(dir) {
+  const path = join(dir, SCENARIOS_FILE);
+  return existsSync(path) ? parseScenarios(readFileSync(path, 'utf8')) : [];
 }
 
 /**
@@ -84,20 +98,31 @@ export function writeMeta(dir, meta) {
 }
 
 /**
+ * The total is the scenarios written, not the verdicts returned: a scenario the
+ * judge skipped counts as not passed, and a verdict for an id nobody wrote counts
+ * for nothing.
+ *
+ * @param {{ id: string }[]} scenarios
+ * @param {Pick<IVerdict, 'id' | 'verdict'>[]} verdicts
+ * @returns {{ passed: number, total: number }}
+ */
+export function scoreOf(scenarios, verdicts) {
+  const passedIds = new Set(verdicts.filter((verdict) => verdict.verdict === 'pass').map((verdict) => verdict.id));
+  return { passed: scenarios.filter((scenario) => passedIds.has(scenario.id)).length, total: scenarios.length };
+}
+
+/**
  * @param {string} root
  * @param {string} branch
  * @returns {{ passed: number, total: number, mode: string } | null} The branch's score, or null when it was never judged.
  */
 export function holdoutScore(root, branch) {
-  const path = join(holdoutDir(root, branch), RESULT_FILE);
-  if (!existsSync(path)) {
+  const { dir, scenarios } = readScenarios(root, branch);
+  const path = join(dir, RESULT_FILE);
+  if (scenarios === null || !existsSync(path)) {
     return null;
   }
   /** @type {IHoldoutResult} */
   const result = JSON.parse(readFileSync(path, 'utf8'));
-  return {
-    passed: result.scenarios.filter((scenario) => scenario.verdict === 'pass').length,
-    total: result.scenarios.length,
-    mode: result.mode,
-  };
+  return { ...scoreOf(scenarios, result.scenarios), mode: result.mode };
 }

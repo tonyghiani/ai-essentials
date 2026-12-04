@@ -65,7 +65,7 @@ Present each candidate as:
 **Signals:** <how many entries across sources back the theme>
 **Evidence:** <2-3 quoted fragments from the log, with dates>
 **Action:** new file | update <existing-file.md> | supersedes <old-file.md>
-**Destination:** memory | instruction line | path rule | lint rule | hook or deny rule | skill gotcha | eval task | precedent
+**Destination:** memory | instruction line | path rule | lint rule | hook or deny rule | skill gotcha | reviewer checklist | eval task | precedent
 ```
 
 Then ask which to keep, using a numbered list so a numbered reply maps by index.
@@ -117,6 +117,7 @@ Match the theme to the cheapest place that enforces it, following the docs' spli
 | A convention that holds only for some paths or file types | A path-scoped rule |
 | A multi-step procedure repeated across sessions | A skill, or an edit to an existing one |
 | A procedure an existing skill keeps getting wrong | A gotcha in that skill |
+| A defect a reviewer reading the diff can see but no linter can | A line in the `reviewer` or `convention-checker` agent's checklist |
 | A failure class that keeps recurring (same check failing across sessions) | An eval task, so a regression is caught |
 | A decision the user keeps making the same way for the same situation | A precedent: `ai-decisions add --class ... --situation ... --decision ... --why ...` |
 

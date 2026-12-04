@@ -43,6 +43,7 @@ beforeEach(() => {
       AI_ESSENTIALS_STATE: join(base, 'ai', 'state'),
       AI_ESSENTIALS_CONTRACTS: join(base, 'contracts'),
       AI_ESSENTIALS_GITHUB_LOGIN: 'octocat',
+      AI_ESSENTIALS_HOLDOUT: join(base, 'holdout'),
     },
   };
 });
@@ -316,6 +317,9 @@ describe('tool invocation', () => {
     assert.equal(settings.sandbox.enabled, true);
     assert.equal(settings.sandbox.failIfUnavailable, true);
     assert.equal(settings.sandbox.filesystem.allowWrite.includes(realpathSync(join(ctx.repo, '.git'))), true);
+    // The implementing agent never reads the holdout scenarios that judge it.
+    assert.equal(settings.permissions.deny.includes('Read(~/.ai-essentials/holdout/**)'), true);
+    assert.equal(settings.sandbox.filesystem.denyRead.includes('~/.ai-essentials/holdout'), true);
     const [evaluator] = settings.hooks.Stop[0].hooks;
     assert.equal(evaluator.type, 'prompt');
     assert.match(evaluator.prompt, /draft pull request URL/);

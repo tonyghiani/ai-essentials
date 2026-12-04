@@ -29,7 +29,7 @@ import { formatReport, lineReport } from './line.mjs';
 import { addTask, passTask, readLedger } from './tasks.mjs';
 
 /** Where a lesson should end up; the memory-distill skill applies the routing. */
-const LESSON_ROUTES = ['claude-md', 'path-rule', 'lint-rule', 'hook', 'skill-gotcha', 'eval', 'memory'];
+const LESSON_ROUTES = ['claude-md', 'path-rule', 'lint-rule', 'hook', 'skill-gotcha', 'reviewer-checklist', 'eval', 'memory'];
 
 const GH_TIMEOUT_MS = 5_000;
 const [command, ...rest] = process.argv.slice(2);
@@ -170,9 +170,12 @@ switch (command) {
     break;
   }
   case 'line': {
+    if (root === null) {
+      fail('line needs a git repository');
+    }
     const self = githubLogin();
-    if (root === null || self === undefined) {
-      fail('line needs a git repository and a gh login');
+    if (self === undefined) {
+      fail('`gh api user` failed, so your PRs cannot be listed; check `gh auth status`');
     }
     const { botComments, ...report } = lineReport({ root, self });
     process.stdout.write(process.argv.includes('--json') ? `${JSON.stringify(report, null, 2)}\n` : formatReport(report));

@@ -14,21 +14,28 @@
  * policy/guardrails.json). So the author and the judge are separate `claude -p`
  * processes started without user settings: those rules, and the user's hooks,
  * do not load there, and the holdout directory is added as a working directory.
- * Neither process ever reports back into the implementing agent's context.
+ * Their output is counts, requirement ids and a mode, never scenario text or a
+ * per-scenario verdict.
  *
- * Results reach the user through ai-delegate's summary, the final report and
- * `ai-work line`. A failed scenario is never fed back to the agent: a holdout
- * the agent can iterate against stops being one.
+ * The score reaches the user through ai-delegate's summary, the final report and
+ * `ai-work line`, and only once the code is final. A failed scenario is never fed
+ * back to the agent: a holdout the agent can iterate against stops being one. So
+ * inside an unattended run (AI_ESSENTIALS_ENFORCE_LEDGER=1) only a plain `write`
+ * is allowed; judging, scoring and rewriting wait for the wrapper, after the
+ * agent has stopped.
  */
 
 import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { createServer } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { defaultBase, git, repoRoot } from '../lib/repo.mjs';
 import { appStart, appStatus, appStop } from '../verify/app.mjs';
 import { currentBranch, registeredBase } from '../work/branches.mjs';
-import { DIFF_FILE, RESULT_FILE, SCENARIOS_FILE, fileHash, holdoutScore, readScenarios, writeMeta } from './store.mjs';
+import { ledgerEnforced } from '../work/tasks.mjs';
+import { DIFF_FILE, RESULT_FILE, SCENARIOS_FILE, fileHash, holdoutScore, readScenarios, readWritten, writeMeta } from './store.mjs';
 
 /** Caps agreed for the hidden processes: at most about 4 USD of holdout work per spec. */
 const WRITE_CAPS = { maxTurns: 15, budgetUsd: 1 };
@@ -150,7 +157,7 @@ function write(root, branch) {
   }
   const spec = resolve(/** @type {string} */ (specArg));
   const existing = readScenarios(root, branch);
-  if (existing.scenarios !== null && !process.argv.includes('--force')) {
+  if (existing.scenarios !== null && existing.scenarios.length > 0 && !process.argv.includes('--force')) {
     const specChanged = existing.meta !== null && existing.meta.specHash !== fileHash(spec);
     print({ ok: true, reused: true, count: existing.scenarios.length, covers: coverage(existing.scenarios), specChanged });
     return;
@@ -161,12 +168,14 @@ function write(root, branch) {
   }
   mkdirSync(existing.dir, { recursive: true });
   const run = runHidden({ root, dir: existing.dir, prompt: writePrompt({ spec, root, dir: existing.dir }), tools: ['Read', 'Grep', 'Glob', 'Write'], caps: WRITE_CAPS });
-  const written = readScenarios(root, branch);
-  if (!run.ok || written.scenarios === null || written.scenarios.length === 0) {
+  const written = readWritten(existing.dir);
+  if (!run.ok || written.length === 0) {
+    // A half-written file must not pass for scenarios on the next run.
+    rmSync(join(existing.dir, SCENARIOS_FILE), { force: true });
     fail(run.ok ? 'the author finished without writing any scenario' : run.error);
   }
-  writeMeta(written.dir, { spec, specHash: fileHash(spec), writtenAt: new Date().toISOString(), costUsd: run.costUsd });
-  print({ ok: true, reused: false, count: written.scenarios.length, covers: coverage(written.scenarios), costUsd: run.costUsd });
+  writeMeta(existing.dir, { spec, specHash: fileHash(spec), writtenAt: new Date().toISOString(), costUsd: run.costUsd });
+  print({ ok: true, reused: false, count: written.length, covers: coverage(written), costUsd: run.costUsd });
 }
 
 /** @param {{ covers: string[] }[]} scenarios @returns {string[]} */
@@ -174,37 +183,52 @@ function coverage(scenarios) {
   return [...new Set(scenarios.flatMap((scenario) => scenario.covers))].sort();
 }
 
+/** @returns {Promise<number>} A port nothing listens on right now. */
+async function freePort() {
+  const server = createServer().listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  server.close();
+  await once(server, 'close');
+  return typeof address === 'object' && address !== null ? address.port : 0;
+}
+
 /**
  * Use this checkout's app when it runs, start it when the contract says how,
- * and judge by reading the code otherwise.
+ * and judge by reading the code otherwise. `started` is true whenever a process
+ * was launched, ready or not, because whoever launched it must stop it.
  *
  * @param {string} root
+ * @param {{ appStatus: typeof appStatus, appStart: typeof appStart, freePort: () => Promise<number> }} [app]
  * @returns {Promise<{ mode: 'api' | 'code-read', url: string | null, reason: string | null, started: boolean }>}
  */
-async function pickMode(root) {
-  const status = await appStatus({ cwd: root });
+export async function pickMode(root, app = { appStatus, appStart, freePort }) {
+  const status = await app.appStatus({ cwd: root });
   if (status.status === 'not-configured') {
     return { mode: 'code-read', url: null, reason: status.reason, started: false };
   }
   if (status.status === 'running-here' && status.url !== null) {
     return { mode: 'api', url: status.url, reason: null, started: false };
   }
-  // Another checkout's instance serves other code; this change needs its own.
-  const start = await appStart({ cwd: root, forceNew: status.status === 'running-elsewhere' });
+  // Another checkout's instance serves other code; this change needs its own, beside it on a free port.
+  const start = status.status === 'running-elsewhere'
+    ? await app.appStart({ cwd: root, forceNew: true, port: await app.freePort() })
+    : await app.appStart({ cwd: root });
   if (start.status === 'started' && start.ready !== false) {
-    const after = await appStatus({ cwd: root });
+    const after = await app.appStatus({ cwd: root });
     const url = 'url' in after ? after.url : null;
     return url === null
       ? { mode: 'code-read', url: null, reason: 'the app started but reported no URL', started: true }
       : { mode: 'api', url, reason: null, started: true };
   }
-  return { mode: 'code-read', url: null, reason: `app did not start (${start.status}${'reason' in start ? `: ${start.reason}` : ''})`, started: start.status === 'started' };
+  const launched = start.status === 'started' || ('pid' in start && start.pid !== null);
+  return { mode: 'code-read', url: null, reason: `app did not start (${start.status}${'reason' in start ? `: ${start.reason}` : ''})`, started: launched };
 }
 
 /** @param {string} root @param {string} branch */
 async function judge(root, branch) {
   const { dir, scenarios, meta } = readScenarios(root, branch);
-  if (scenarios === null) {
+  if (scenarios === null || scenarios.length === 0) {
     print({ ok: true, skipped: true, reason: 'no scenarios for this branch; run ai-holdout write first' });
     return;
   }
@@ -216,35 +240,51 @@ async function judge(root, branch) {
   writeFileSync(join(dir, DIFF_FILE), git(root, ['diff', `${base}...HEAD`]) ?? '', 'utf8');
   rmSync(join(dir, RESULT_FILE), { force: true });
   const mode = await pickMode(root);
+  // fail() exits at once, so the app this judge started is stopped before any failure is reported.
+  let outcome;
   try {
-    const run = runHidden({
-      root,
-      dir,
-      prompt: judgePrompt({ root, dir, base, mode: mode.mode, url: mode.url }),
-      tools: ['Read', 'Grep', 'Glob', 'Write', ...(mode.mode === 'api' ? ['Bash(curl *)'] : [])],
-      caps: JUDGE_CAPS,
-    });
-    if (!run.ok) {
-      fail(run.error);
-    }
-    const resultPath = join(dir, RESULT_FILE);
-    if (!existsSync(resultPath)) {
-      fail('the judge finished without writing a result');
-    }
-    const result = JSON.parse(readFileSync(resultPath, 'utf8'));
-    const specHash = meta?.spec !== undefined && existsSync(meta.spec) ? fileHash(meta.spec) : null;
-    writeFileSync(
-      resultPath,
-      `${JSON.stringify({ judgedAt: new Date().toISOString(), specHash, specChangedSinceWrite: specHash !== null && specHash !== meta?.specHash, base, mode: mode.mode, modeReason: mode.reason, costUsd: run.costUsd, scenarios: result.scenarios }, null, 2)}\n`,
-      'utf8',
-    );
-    const score = process.argv.includes('--print-score') ? { score: holdoutScore(root, branch) } : {};
-    print({ ok: true, judged: true, scenarios: result.scenarios.length, mode: mode.mode, modeReason: mode.reason, costUsd: run.costUsd, ...score });
+    outcome = judgeRun({ root, dir, meta, base, mode });
+  } catch (error) {
+    outcome = { error: `the judge's result could not be read: ${error instanceof Error ? error.message : String(error)}` };
   } finally {
     if (mode.started) {
       await appStop({ cwd: root });
     }
   }
+  if ('error' in outcome) {
+    fail(outcome.error);
+  }
+  const score = process.argv.includes('--print-score') ? { score: holdoutScore(root, branch) } : {};
+  print({ ok: true, judged: true, scenarios: outcome.judged, mode: mode.mode, modeReason: mode.reason, costUsd: outcome.costUsd, ...score });
+}
+
+/**
+ * @param {{ root: string, dir: string, meta: { spec?: string, specHash?: string } | null, base: string, mode: Awaited<ReturnType<typeof pickMode>> }} input
+ * @returns {{ judged: number, costUsd: number | null } | { error: string }}
+ */
+function judgeRun({ root, dir, meta, base, mode }) {
+  const run = runHidden({
+    root,
+    dir,
+    prompt: judgePrompt({ root, dir, base, mode: mode.mode, url: mode.url }),
+    tools: ['Read', 'Grep', 'Glob', 'Write', ...(mode.mode === 'api' ? ['Bash(curl *)'] : [])],
+    caps: JUDGE_CAPS,
+  });
+  if (!run.ok) {
+    return { error: run.error };
+  }
+  const resultPath = join(dir, RESULT_FILE);
+  if (!existsSync(resultPath)) {
+    return { error: 'the judge finished without writing a result' };
+  }
+  const result = JSON.parse(readFileSync(resultPath, 'utf8'));
+  const specHash = meta?.spec !== undefined && existsSync(meta.spec) ? fileHash(meta.spec) : null;
+  writeFileSync(
+    resultPath,
+    `${JSON.stringify({ judgedAt: new Date().toISOString(), specHash, specChangedSinceWrite: specHash !== null && specHash !== meta?.specHash, base, mode: mode.mode, modeReason: mode.reason, costUsd: run.costUsd, scenarios: result.scenarios }, null, 2)}\n`,
+    'utf8',
+  );
+  return { judged: result.scenarios.length, costUsd: run.costUsd };
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
@@ -253,6 +293,10 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
   const branch = root === null ? null : currentBranch(root);
   if (root === null || branch === null) {
     fail('not on a branch inside a git repository');
+  }
+  const rewrites = command === 'write' && process.argv.includes('--force');
+  if (ledgerEnforced() && (command !== 'write' || rewrites)) {
+    fail('inside an unattended run only a plain `ai-holdout write` is allowed; ai-delegate judges after the agent stops', 3);
   }
   if (command === 'write') {
     write(/** @type {string} */ (root), /** @type {string} */ (branch));

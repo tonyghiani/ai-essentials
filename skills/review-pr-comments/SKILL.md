@@ -189,6 +189,7 @@ Pick the route by how the rule behaves:
 | A rule with zero exceptions about what the agent does (commands, files it touches) | `hook` |
 | A convention that holds only for some paths or file types | `path-rule` |
 | A procedure a skill keeps getting wrong | `skill-gotcha` |
+| A defect a reviewer reading the diff can see but no linter can | `reviewer-checklist` |
 | A preference with exceptions that applies everywhere | `claude-md` |
 | A preference with exceptions tied to one project or area | `memory` |
 | A failure class worth catching automatically next time | `eval` |

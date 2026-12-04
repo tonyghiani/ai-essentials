@@ -9,9 +9,11 @@
  * branch are the baseline. Trends only: nothing here passes or fails.
  *
  * @typedef {{ login: string, type: string }} IUser
- * @typedef {{ id: number, user: IUser, created_at: string, line: number | null, in_reply_to_id?: number, body?: string, path?: string, html_url?: string }} IReviewComment
+ * @typedef {{ id: number, user: IUser, created_at: string, line: number | null, in_reply_to_id?: number, body?: string, path?: string, html_url?: string, subject_type?: string }} IReviewComment
  * @typedef {{ number: number, title: string, url: string, headRefName: string, createdAt: string, mergedAt: string | null, state: string, files: { path: string }[], commits: { committedDate: string }[] }} IPullRequest
  * @typedef {{ commitsAfterOpen: number, bot: { total: number, accepted: number, pushedBack: number }, humanInline: number, openToMergeDays: number | null }} IMeasures
+ * @typedef {{ repo: string, pr: number, url: string | null, bot: string, path: string | null, at: string, body: string, reply: string | null, outcome: 'accepted' | 'pushed-back' | 'unanswered' }} IBotCommentRecord
+ * @typedef {IMeasures & { repo: string, number: number, url: string, branch: string, state: string, createdAt: string, followUp: number | null, holdout: ReturnType<typeof holdoutScore> }} ILineRow
  */
 
 import { spawnSync } from 'node:child_process';
@@ -47,6 +49,9 @@ export function authorKind(user, self) {
  * (GitHub sets its `line` to null: the comment is outdated), and as pushed back
  * when the code stayed and the user replied in its thread. Anything else was
  * left unanswered. `position` is no signal: GitHub reports it as 1 throughout.
+ * Only a thread's first comment counts: a bot's reply in a thread is not a new
+ * finding. File-level comments have no line at all, so their outcome is unknown
+ * and they are left out.
  *
  * @param {IReviewComment[]} reviewComments
  * @param {string} self
@@ -59,7 +64,7 @@ function botOutcomes(reviewComments, self) {
       .map((comment) => [comment.in_reply_to_id, comment.body ?? '']),
   );
   return reviewComments
-    .filter((comment) => authorKind(comment.user, self) === 'bot')
+    .filter((comment) => authorKind(comment.user, self) === 'bot' && comment.in_reply_to_id == null && comment.subject_type !== 'file')
     .map((comment) => ({
       comment,
       reply: replies.get(comment.id) ?? null,
@@ -87,24 +92,25 @@ export function measurePr({ pr, reviewComments, self }) {
 }
 
 /**
- * @param {Pick<IPullRequest, 'number' | 'title' | 'mergedAt' | 'files'>} merged
- * @param {Pick<IPullRequest, 'number' | 'title' | 'mergedAt' | 'files'>[]} later Candidate PRs, in any order.
- * @param {number} [windowDays]
+ * @param {Pick<IPullRequest, 'number' | 'title' | 'mergedAt' | 'files'> & { repo?: string }} merged
+ * @param {(Pick<IPullRequest, 'number' | 'title' | 'mergedAt' | 'files'> & { repo?: string })[]} later Candidate PRs from any repo, in any order.
  * @returns {number | null} The first PR merged within the window that reverts this one, or fixes something in one of its files.
  *   File overlap alone is not rework: stacked work touches the same files on purpose.
  */
-export function findFollowUp(merged, later, windowDays = FOLLOW_UP_WINDOW_DAYS) {
+export function findFollowUp(merged, later) {
   if (merged.mergedAt === null) {
     return null;
   }
   const start = Date.parse(merged.mergedAt);
   const files = new Set(merged.files.map((file) => file.path));
-  const isRevert = (title) => /^revert\b/i.test(title) && (title.includes(`#${merged.number}`) || title.includes(merged.title));
+  // GitHub titles a revert `Revert "<title>"`; a bare `#100` must not match `#1001`.
+  const namesNumber = new RegExp(`#${merged.number}(?!\\d)`);
+  const isRevert = (title) => /^revert\b/i.test(title) && (namesNumber.test(title) || title.includes(`"${merged.title}"`));
   const hit = later
-    .filter((pr) => pr.number !== merged.number && pr.mergedAt !== null)
+    .filter((pr) => pr.repo === merged.repo && pr.number !== merged.number && pr.mergedAt !== null)
     .filter((pr) => {
       const elapsed = Date.parse(pr.mergedAt) - start;
-      return elapsed > 0 && elapsed <= windowDays * DAY_MS;
+      return elapsed > 0 && elapsed <= FOLLOW_UP_WINDOW_DAYS * DAY_MS;
     })
     .filter((pr) => isRevert(pr.title) || (/\bfix/i.test(pr.title) && pr.files.some((file) => files.has(file.path))))
     .sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt))[0];
@@ -116,6 +122,7 @@ export function findFollowUp(merged, later, windowDays = FOLLOW_UP_WINDOW_DAYS) 
  * recurring classes, with the same outcome `measurePr` counts.
  *
  * @param {{ repo: string, number: number, reviewComments: IReviewComment[], self: string }} input
+ * @returns {IBotCommentRecord[]}
  */
 export function botCommentRecords({ repo, number, reviewComments, self }) {
   return botOutcomes(reviewComments, self).map(({ comment, reply, outcome }) => ({
@@ -203,6 +210,7 @@ export function collectPrs(root) {
   const mine = [];
   /** @type {IPullRequest[]} */
   const reverts = [];
+  // Sequential on purpose: two gh calls per repo, and a repo or two per checkout.
   for (const repo of repos) {
     const listed = gh(['pr', 'list', '-R', repo, '--author', '@me', '--state', 'all', '--limit', String(PR_LIST_LIMIT), '--json', PR_FIELDS]);
     if (listed.ok) {
@@ -212,7 +220,7 @@ export function collectPrs(root) {
     }
     const reverted = gh(['pr', 'list', '-R', repo, '--state', 'merged', '--search', 'Revert in:title', '--limit', String(REVERT_LIST_LIMIT), '--json', 'number,title,mergedAt']);
     if (reverted.ok) {
-      reverts.push(...JSON.parse(reverted.stdout).map((pr) => ({ ...pr, files: [] })));
+      reverts.push(...JSON.parse(reverted.stdout).map((pr) => ({ ...pr, repo, files: [] })));
     } else {
       errors.push(reverted.error);
     }
@@ -227,6 +235,7 @@ export function collectPrs(root) {
   // Follow-ups can come from any of the user's PRs merged after a measured one, so those need their files too.
   const earliest = [...agent, ...baseline].map((pr) => pr.createdAt).sort()[0];
   const needDetail = earliest === undefined ? [] : mine.filter((pr) => pr.createdAt >= earliest);
+  // One gh call per PR, sequential for now; running them in parallel is a noted follow-up.
   for (const pr of needDetail) {
     const detail = gh(['pr', 'view', String(pr.number), '-R', pr.repo, '--json', 'files,commits']);
     if (detail.ok) {
@@ -244,10 +253,11 @@ export function collectPrs(root) {
 
 /**
  * @param {{ root: string, self: string }} options
+ * @returns {{ repos: string[], baselineBefore: string | null, summary: { agent: ReturnType<typeof summarise>, baseline: ReturnType<typeof summarise> }, trend: ReturnType<typeof trend>, agent: ILineRow[], botComments: IBotCommentRecord[], errors: string[] }}
  */
 export function lineReport({ root, self }) {
   const { repos, agent, baseline, all, cutoff, errors } = collectPrs(root);
-  /** @type {ReturnType<typeof botCommentRecords>} */
+  /** @type {IBotCommentRecord[]} */
   const botComments = [];
   const measure = (pr, isAgent) => {
     const fetched = fetchReviewComments(pr.repo, pr.number);
@@ -317,6 +327,8 @@ export function formatReport(report) {
   const lines = [`Repos: ${report.repos.join(', ') || 'no GitHub remote'}`];
   if (report.baselineBefore === null) {
     lines.push('No agent branches recorded for this repo.');
+  } else if (report.summary.agent.prs === 0) {
+    lines.push('Agent branches are recorded, but none has a PR of yours yet.');
   }
   const row = (label, summary) =>
     `${label.padEnd(10)} ${String(summary.prs).padStart(4)} ${String(summary.merged).padStart(7)} ${show(summary.medianCommitsAfterOpen).padStart(13)} ${show(summary.medianBotComments).padStart(9)} ${show(summary.medianHumanInline).padStart(11)} ${show(summary.medianOpenToMergeDays).padStart(10)} ${String(summary.followUps).padStart(10)}`;

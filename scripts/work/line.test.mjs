@@ -6,10 +6,10 @@ const SELF = 'marco';
 const OPENED = '2026-11-10T10:00:00Z';
 
 /**
- * @param {Partial<{ id: number, login: string, type: string, at: string, line: number | null, replyTo: number }>} options
+ * @param {Partial<{ id: number, login: string, type: string, at: string, line: number | null, replyTo: number, subjectType: string }>} options
  */
-function reviewComment({ id = 1, login = 'review-helper[bot]', type = 'Bot', at = '2026-11-10T11:00:00Z', line = 4, replyTo } = {}) {
-  return { id, user: { login, type }, created_at: at, line, original_line: 4, in_reply_to_id: replyTo };
+function reviewComment({ id = 1, login = 'review-helper[bot]', type = 'Bot', at = '2026-11-10T11:00:00Z', line = 4, replyTo, subjectType = 'line' } = {}) {
+  return { id, user: { login, type }, created_at: at, line, original_line: 4, in_reply_to_id: replyTo, subject_type: subjectType };
 }
 
 describe('measurePr', () => {
@@ -26,6 +26,8 @@ describe('measurePr', () => {
       reviewComment({ id: 4 }),
       reviewComment({ id: 5, login: 'teammate', type: 'User' }),
       reviewComment({ id: 6, login: 'other-tool[bot]', type: 'User' }),
+      reviewComment({ id: 7, replyTo: 2 }),
+      reviewComment({ id: 8, line: null, subjectType: 'file' }),
     ];
 
     assert.deepEqual(measurePr({ pr, reviewComments: comments, self: SELF }), {
@@ -60,7 +62,8 @@ describe('findFollowUp', () => {
     assert.equal(findFollowUp(MERGED, [later({ title: 'Add the next workflow step' })]), null);
   });
 
-  it('flags a revert that names the PR even when it lists no files', () => {
+  it('flags a revert that names the PR even when it lists no files, and not one naming a longer number', () => {
     assert.equal(findFollowUp(MERGED, [later({ number: 300, title: 'Revert "Skip empty rules" (#100)', files: [] })]), 300);
+    assert.equal(findFollowUp(MERGED, [later({ number: 300, title: 'Revert "Retry rules" (#1001)', files: [] })]), null);
   });
 });

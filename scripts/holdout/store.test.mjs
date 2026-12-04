@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseScenarios } from './store.mjs';
+import { parseScenarios, scoreOf } from './store.mjs';
+
+describe('scoreOf', () => {
+  it('counts a scenario the judge skipped as not passed and ignores verdicts for ids nobody wrote', () => {
+    const scenarios = [{ id: 'S1' }, { id: 'S2' }, { id: 'S3' }];
+    const verdicts = [
+      { id: 'S1', verdict: 'pass' },
+      { id: 'S2', verdict: 'fail' },
+      { id: 'S9', verdict: 'pass' },
+    ];
+
+    assert.deepEqual(scoreOf(scenarios, verdicts), { passed: 1, total: 3 });
+  });
+});
 
 describe('parseScenarios', () => {
   it('returns each scenario id with the requirement ids it covers, skipping headings that are not scenarios', () => {
