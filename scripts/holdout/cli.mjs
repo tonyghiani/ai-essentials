@@ -4,7 +4,9 @@
  * code and judged after the implementing agent stops.
  *
  *   write --spec <SPEC.md> [--force] [--cwd <dir>]   write the branch's scenarios; prints count and requirement ids only
- *   judge [--base <ref>] [--cwd <dir>]               judge the branch against them; prints the mode, never a verdict
+ *   judge [--base <ref>] [--print-score] [--cwd <dir>]
+ *                                                    judge the branch against them; prints the mode, and the score only
+ *                                                    with --print-score (ai-delegate, which reports to the user)
  *   score [--cwd <dir>]                              passed and total of the last judgement, or skipped
  *
  * The agent implementing the change runs with deny rules, a sandbox and a guard
@@ -20,8 +22,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defaultBase, git, repoRoot } from '../lib/repo.mjs';
@@ -73,45 +74,37 @@ function claudeAvailable() {
  * @returns {{ ok: true, costUsd: number | null } | { ok: false, error: string }}
  */
 function runHidden({ root, dir, prompt, tools, caps }) {
-  const scratch = mkdtempSync(join(tmpdir(), 'ai-holdout-'));
-  const settings = join(scratch, 'settings.json');
-  writeFileSync(settings, `${JSON.stringify({ permissions: { allow: tools } })}\n`, 'utf8');
-  try {
-    const result = spawnSync(
-      'claude',
-      [
-        '-p',
-        '--setting-sources', 'project,local',
-        '--settings', settings,
-        '--add-dir', dir,
-        '--permission-mode', 'acceptEdits',
-        '--allowedTools', tools.join(','),
-        '--max-turns', String(caps.maxTurns),
-        '--max-budget-usd', String(caps.budgetUsd),
-        '--output-format', 'json',
-      ],
-      { cwd: root, input: prompt, encoding: 'utf8', timeout: CLAUDE_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 },
-    );
-    if (result.status !== 0) {
-      return { ok: false, error: (result.stderr || result.error?.message || `claude exited ${result.status}`).trim().split('\n').slice(-3).join(' ') };
-    }
-    let costUsd = null;
-    try {
-      costUsd = JSON.parse(result.stdout).total_cost_usd ?? null;
-    } catch {
-      // A non-JSON result still means the run finished; the cost is only reported.
-    }
-    return { ok: true, costUsd };
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
+  const result = spawnSync(
+    'claude',
+    [
+      '-p',
+      '--setting-sources', 'project,local',
+      '--add-dir', dir,
+      '--permission-mode', 'acceptEdits',
+      '--allowedTools', tools.join(','),
+      '--max-turns', String(caps.maxTurns),
+      '--max-budget-usd', String(caps.budgetUsd),
+      '--output-format', 'json',
+    ],
+    { cwd: root, input: prompt, encoding: 'utf8', timeout: CLAUDE_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (result.status !== 0) {
+    return { ok: false, error: (result.stderr || result.error?.message || `claude exited ${result.status}`).trim().split('\n').slice(-3).join(' ') };
   }
+  let costUsd = null;
+  try {
+    costUsd = JSON.parse(result.stdout).total_cost_usd ?? null;
+  } catch {
+    // A non-JSON result still means the run finished; the cost is only reported.
+  }
+  return { ok: true, costUsd };
 }
 
 /**
  * @param {{ spec: string, root: string, dir: string }} input
  * @returns {string}
  */
-export function writePrompt({ spec, root, dir }) {
+function writePrompt({ spec, root, dir }) {
   return [
     'You write hidden acceptance scenarios for a change that another agent will implement. That agent never sees them; a separate judge checks its work against them afterwards.',
     `Read the spec at ${spec}. Read code in ${root} only as far as you need to name real routes, endpoints or commands.`,
@@ -135,7 +128,7 @@ export function writePrompt({ spec, root, dir }) {
  * @param {{ root: string, dir: string, base: string, mode: 'api' | 'code-read', url: string | null }} input
  * @returns {string}
  */
-export function judgePrompt({ root, dir, base, mode, url }) {
+function judgePrompt({ root, dir, base, mode, url }) {
   return [
     'You judge whether a change meets acceptance scenarios that the agent who made it never saw.',
     `Scenarios: ${join(dir, SCENARIOS_FILE)}. The change: ${join(dir, DIFF_FILE)} (git diff ${base}...HEAD) in the repository at ${root}.`,
@@ -245,7 +238,8 @@ async function judge(root, branch) {
       `${JSON.stringify({ judgedAt: new Date().toISOString(), specHash, specChangedSinceWrite: specHash !== null && specHash !== meta?.specHash, base, mode: mode.mode, modeReason: mode.reason, costUsd: run.costUsd, scenarios: result.scenarios }, null, 2)}\n`,
       'utf8',
     );
-    print({ ok: true, judged: true, scenarios: result.scenarios.length, mode: mode.mode, modeReason: mode.reason, costUsd: run.costUsd });
+    const score = process.argv.includes('--print-score') ? { score: holdoutScore(root, branch) } : {};
+    print({ ok: true, judged: true, scenarios: result.scenarios.length, mode: mode.mode, modeReason: mode.reason, costUsd: run.costUsd, ...score });
   } finally {
     if (mode.started) {
       await appStop({ cwd: root });

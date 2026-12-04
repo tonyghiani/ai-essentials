@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { repoKey } from './repo.mjs';
 
 /** @returns {string} Absolute path of the holdout root. */
-export function holdoutRoot() {
+function holdoutRoot() {
   return process.env.AI_ESSENTIALS_HOLDOUT ?? join(homedir(), '.ai-essentials', 'holdout');
 }
 

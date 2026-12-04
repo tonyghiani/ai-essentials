@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { holdoutDir } from '../lib/holdout.mjs';
 
 export const SCENARIOS_FILE = 'scenarios.md';
-export const META_FILE = 'meta.json';
+const META_FILE = 'meta.json';
 export const RESULT_FILE = 'holdout.json';
 export const DIFF_FILE = 'diff.patch';
 

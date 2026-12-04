@@ -86,10 +86,11 @@ export function doneWhenPrompt(mode) {
  * @returns {Record<string, unknown>}
  */
 export function runSettings({ doneWhen, sandbox = true, ...sandboxOptions }) {
+  const hidden = hiddenPaths();
   return {
     // The implementing agent never sees holdout scenarios, sandboxed or not.
-    permissions: { deny: hiddenDenyRules(hiddenPaths()) },
-    ...(sandbox ? sandboxSettings(sandboxOptions) : {}),
+    permissions: { deny: hiddenDenyRules(hidden) },
+    ...(sandbox ? sandboxSettings({ ...sandboxOptions, hidden }) : {}),
     ...(doneWhen === undefined
       ? {}
       : { hooks: { Stop: [{ hooks: [{ type: 'prompt', prompt: doneWhenPrompt(doneWhen), timeout: 60 }] }] } }),
@@ -97,10 +98,10 @@ export function runSettings({ doneWhen, sandbox = true, ...sandboxOptions }) {
 }
 
 /**
- * @param {{ gitDir: string, stateDir: string, allowDomains?: string[], allowWrite?: string[] }} options
+ * @param {{ gitDir: string, stateDir: string, allowDomains?: string[], allowWrite?: string[], hidden?: string[] }} options
  * @returns {{ sandbox: Record<string, unknown> }}
  */
-export function sandboxSettings({ gitDir, stateDir, allowDomains = [], allowWrite = [] }) {
+export function sandboxSettings({ gitDir, stateDir, allowDomains = [], allowWrite = [], hidden = hiddenPaths() }) {
   return {
     sandbox: {
       enabled: true,
@@ -116,7 +117,7 @@ export function sandboxSettings({ gitDir, stateDir, allowDomains = [], allowWrit
         allowLocalBinding: true,
       },
       // A commit in a worktree writes objects into the main repository's git directory.
-      filesystem: { allowWrite: [...new Set([gitDir, stateDir, ...DEFAULT_ALLOW_WRITE, ...allowWrite])], denyRead: hiddenPaths() },
+      filesystem: { allowWrite: [...new Set([gitDir, stateDir, ...DEFAULT_ALLOW_WRITE, ...allowWrite])], denyRead: hidden },
     },
   };
 }

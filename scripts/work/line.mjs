@@ -247,16 +247,14 @@ export function collectPrs(root) {
  */
 export function lineReport({ root, self }) {
   const { repos, agent, baseline, all, cutoff, errors } = collectPrs(root);
-  const agentNumbers = new Set(agent.map((pr) => `${pr.repo}#${pr.number}`));
-  const registryHas = (pr) => agentNumbers.has(`${pr.repo}#${pr.number}`);
   /** @type {ReturnType<typeof botCommentRecords>} */
   const botComments = [];
-  const measure = (pr) => {
+  const measure = (pr, isAgent) => {
     const fetched = fetchReviewComments(pr.repo, pr.number);
     if (!fetched.ok) {
       errors.push(fetched.error);
     }
-    if (fetched.ok && registryHas(pr)) {
+    if (fetched.ok && isAgent) {
       botComments.push(...botCommentRecords({ repo: pr.repo, number: pr.number, reviewComments: fetched.comments, self }));
     }
     return {
@@ -271,8 +269,8 @@ export function lineReport({ root, self }) {
       holdout: holdoutScore(root, pr.headRefName),
     };
   };
-  const agentRows = agent.map(measure);
-  const baselineRows = baseline.map(measure);
+  const agentRows = agent.map((pr) => measure(pr, true));
+  const baselineRows = baseline.map((pr) => measure(pr, false));
   return {
     repos,
     baselineBefore: cutoff,

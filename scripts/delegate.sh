@@ -305,10 +305,8 @@ if [[ "$HOLDOUT" == false ]]; then
 elif [[ -n "$TASK" ]]; then
   HOLDOUT_OUT='{"skipped":true,"reason":"task run: the lead judges the merged branch"}'
 else
-  JUDGE_OUT="$("${HOLDOUT_CLI[@]}" judge --base "$BASE_SHA" --cwd "$WORKTREE" 2>&1)" || true
-  HOLDOUT_OUT="$("${HOLDOUT_CLI[@]}" score --cwd "$WORKTREE" 2>/dev/null)" || HOLDOUT_OUT='{}'
-  # Not judged: carry the judge's own reason (no scenarios, no claude CLI, a failure) instead.
-  grep -q '"passed"' <<<"$HOLDOUT_OUT" || HOLDOUT_OUT="$JUDGE_OUT"
+  # The score when judged, else the judge's own reason (no scenarios, no claude CLI, a failure).
+  HOLDOUT_OUT="$("${HOLDOUT_CLI[@]}" judge --print-score --base "$BASE_SHA" --cwd "$WORKTREE" 2>&1)" || true
 fi
 
 node -e '
