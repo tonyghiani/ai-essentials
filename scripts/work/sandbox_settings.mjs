@@ -41,9 +41,10 @@ export const DEFAULT_ALLOW_WRITE = ['~/.npm', '~/.cache'];
 /**
  * gh reads its token from the keychain, and git over SSH cannot run sandboxed
  * on macOS. These run outside the sandbox and stay behind the guard hook, which
- * is the layer that checks them.
+ * is the layer that checks them. ai-holdout starts a Claude process that must
+ * reach the holdout directory the sandbox hides; it prints only counts and ids.
  */
-export const UNSANDBOXED_COMMANDS = ['gh *', 'git push *', 'git fetch *', 'git pull *'];
+export const UNSANDBOXED_COMMANDS = ['gh *', 'git push *', 'git fetch *', 'git pull *', 'ai-holdout *'];
 
 /** @returns {string[]} Home-relative directories no agent session may read or change (`hidden` in policy/guardrails.json). */
 export function hiddenPaths() {

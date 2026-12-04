@@ -4,8 +4,8 @@
  * Reads the branches the agent created in this repo (branches.json), finds their
  * pull requests on every GitHub remote, and measures each one: commits pushed
  * after it opened, review-bot comments and what became of them, other people's
- * inline comments, time to merge, and whether a later PR touched the same files
- * within the rework window. The user's own PRs from before the first agent
+ * inline comments, time to merge, whether a later fix touched the same files
+ * within the rework window, and the holdout score when the branch was judged. The user's own PRs from before the first agent
  * branch are the baseline. Trends only: nothing here passes or fails.
  *
  * @typedef {{ login: string, type: string }} IUser
@@ -17,6 +17,7 @@
 import { spawnSync } from 'node:child_process';
 import { git, normalizeRemote, repoKey } from '../lib/repo.mjs';
 import { readJson } from '../lib/state.mjs';
+import { holdoutScore } from '../holdout/store.mjs';
 
 /** LinearB's rework window: a change to code younger than this is rework, not refactoring. */
 export const FOLLOW_UP_WINDOW_DAYS = 25;
@@ -267,6 +268,7 @@ export function lineReport({ root, self }) {
       createdAt: pr.createdAt,
       ...measurePr({ pr, reviewComments: fetched.ok ? fetched.comments : [], self }),
       followUp: findFollowUp(pr, all),
+      holdout: holdoutScore(root, pr.headRefName),
     };
   };
   const agentRows = agent.map(measure);
@@ -333,9 +335,9 @@ export function formatReport(report) {
     }
   }
   if (report.agent.length > 0) {
-    lines.push('', 'PR          state   commits>open  bot (acc/back)  human  days  follow-up');
+    lines.push('', 'PR          state   commits>open  bot (acc/back)  human  days  follow-up  holdout');
     for (const pr of report.agent) {
-      lines.push(`#${String(pr.number).padEnd(10)} ${pr.state.slice(0, 6).padEnd(7)} ${String(pr.commitsAfterOpen).padStart(12)}  ${`${pr.bot.total} (${pr.bot.accepted}/${pr.bot.pushedBack})`.padStart(14)}  ${String(pr.humanInline).padStart(5)}  ${show(pr.openToMergeDays).padStart(4)}  ${pr.followUp === null ? '-' : `#${pr.followUp}`}`);
+      lines.push(`#${String(pr.number).padEnd(10)} ${pr.state.slice(0, 6).padEnd(7)} ${String(pr.commitsAfterOpen).padStart(12)}  ${`${pr.bot.total} (${pr.bot.accepted}/${pr.bot.pushedBack})`.padStart(14)}  ${String(pr.humanInline).padStart(5)}  ${show(pr.openToMergeDays).padStart(4)}  ${(pr.followUp === null ? '-' : `#${pr.followUp}`).padEnd(9)}  ${pr.holdout === null ? '-' : `${pr.holdout.passed}/${pr.holdout.total} ${pr.holdout.mode}`}`);
     }
   }
   if (report.errors.length > 0) {

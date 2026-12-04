@@ -147,6 +147,7 @@ describe('delegate.sh', () => {
     const summary = JSON.parse(result.stdout);
     assert.equal(summary.branch, 'octocat/task-t2');
     assert.equal(summary.task, 'T2');
+    assert.match(summary.holdout.reason, /the lead judges the merged branch/);
     const prompt = readFileSync(join(summary.worktree, 'prompt.txt'), 'utf8');
     assert.match(prompt, /deliver skill on task T2 of the spec at .*SPEC\.md/);
     assert.match(prompt, /Do not push and do not open a pull request/);

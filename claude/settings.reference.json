@@ -166,7 +166,8 @@
       "gh *",
       "git push *",
       "git fetch *",
-      "git pull *"
+      "git pull *",
+      "ai-holdout *"
     ],
     "network": {
       "allowedDomains": [

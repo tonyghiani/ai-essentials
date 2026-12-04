@@ -7,7 +7,6 @@
  * AI_ESSENTIALS_HOLDOUT overrides the root so tests never touch the real one.
  */
 
-import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { repoKey } from './repo.mjs';
@@ -20,10 +19,8 @@ export function holdoutRoot() {
 /**
  * @param {string} root Repository top level.
  * @param {string} branch
- * @returns {string} The branch's holdout directory, created on demand.
+ * @returns {string} The branch's holdout directory. Not created here: only `ai-holdout write` creates it.
  */
 export function holdoutDir(root, branch) {
-  const dir = join(holdoutRoot(), repoKey(root).replaceAll('/', '__'), branch.replaceAll('/', '__'));
-  mkdirSync(dir, { recursive: true });
-  return dir;
+  return join(holdoutRoot(), repoKey(root).replaceAll('/', '__'), branch.replaceAll('/', '__'));
 }

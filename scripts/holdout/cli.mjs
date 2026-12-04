@@ -5,6 +5,7 @@
  *
  *   write --spec <SPEC.md> [--force] [--cwd <dir>]   write the branch's scenarios; prints count and requirement ids only
  *   judge [--base <ref>] [--cwd <dir>]               judge the branch against them; prints the mode, never a verdict
+ *   score [--cwd <dir>]                              passed and total of the last judgement, or skipped
  *
  * The agent implementing the change runs with deny rules, a sandbox and a guard
  * pattern that keep it out of the holdout directory (`hidden` in
@@ -19,14 +20,14 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defaultBase, git, repoRoot } from '../lib/repo.mjs';
 import { appStart, appStatus, appStop } from '../verify/app.mjs';
 import { currentBranch, registeredBase } from '../work/branches.mjs';
-import { DIFF_FILE, RESULT_FILE, SCENARIOS_FILE, fileHash, readScenarios, writeMeta } from './store.mjs';
+import { DIFF_FILE, RESULT_FILE, SCENARIOS_FILE, fileHash, holdoutScore, readScenarios, writeMeta } from './store.mjs';
 
 /** Caps agreed for the hidden processes: at most about 4 USD of holdout work per spec. */
 const WRITE_CAPS = { maxTurns: 15, budgetUsd: 1 };
@@ -165,6 +166,7 @@ function write(root, branch) {
     print({ ok: false, skipped: true, reason: 'the claude CLI is not installed; holdouts need it whichever tool implements the change' });
     process.exit(2);
   }
+  mkdirSync(existing.dir, { recursive: true });
   const run = runHidden({ root, dir: existing.dir, prompt: writePrompt({ spec, root, dir: existing.dir }), tools: ['Read', 'Grep', 'Glob', 'Write'], caps: WRITE_CAPS });
   const written = readScenarios(root, branch);
   if (!run.ok || written.scenarios === null || written.scenarios.length === 0) {
@@ -262,7 +264,9 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathS
     write(/** @type {string} */ (root), /** @type {string} */ (branch));
   } else if (command === 'judge') {
     await judge(/** @type {string} */ (root), /** @type {string} */ (branch));
+  } else if (command === 'score') {
+    print(holdoutScore(/** @type {string} */ (root), /** @type {string} */ (branch)) ?? { skipped: true, reason: 'not judged' });
   } else {
-    fail('usage: ai-holdout write --spec <SPEC.md> [--force] | ai-holdout judge [--base <ref>] [--cwd <dir>]');
+    fail('usage: ai-holdout write --spec <SPEC.md> [--force] | ai-holdout judge [--base <ref>] | ai-holdout score  [--cwd <dir>]');
   }
 }

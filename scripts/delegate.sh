@@ -5,7 +5,7 @@
 # Usage:
 #   ai-delegate --tool claude|codex|cursor [--repo DIR] [--slug NAME] [--base REF]
 #                       [--max-turns N] [--budget-usd X] [--timeout-min M] [--effort LEVEL]
-#                       [--no-sandbox] [--allow-domain HOST]... [--allow-write PATH]...
+#                       [--no-sandbox] [--allow-domain HOST]... [--allow-write PATH]... [--no-holdout]
 #                       <ticket text | @file>
 #   ai-delegate --tool ... --spec SPEC.md --task ID --base PARENT-BRANCH [notes]
 #   ai-delegate --tool ... --resume --slug NAME [same --spec/--task as before] [notes]
@@ -52,6 +52,11 @@
 # Stop gate refuse to end the run while the branch's task ledger (`ai-work task`) is empty or has a task
 # open. The variable lives only in this run's environment, so later interactive sessions are not held.
 #
+# Holdout: a whole run is judged after the tool exits by ai-holdout, against scenarios the agent never
+# saw (written by the tech lead's run after its spec, or here before the tool starts when the spec
+# already exists). The summary carries the score; the agent never sees it. --task runs are not judged:
+# the lead judges the merged branch. --no-holdout turns both off.
+#
 # Test seam: AI_ESSENTIALS_TOOL_CMD replaces the tool invocation with any command, run inside
 # the worktree with the prompt in $AI_ESSENTIALS_PROMPT. Its stdout goes to stderr, so the JSON summary
 # on stdout stays the only thing this script prints.
@@ -70,9 +75,10 @@ REPO_HOME="$(cd "$HERE/.." && pwd)"
 WORK_CLI=(node "$REPO_HOME/scripts/work/cli.mjs")
 VERIFY_CLI=(node "$REPO_HOME/scripts/verify/cli.mjs")
 AUDIT=(node "$REPO_HOME/scripts/guard/audit_branch.mjs")
+HOLDOUT_CLI=(node "$REPO_HOME/scripts/holdout/cli.mjs")
 
 TOOL="" REPO="$PWD" SLUG="" BASE="" MAX_TURNS=40 BUDGET_USD=10 EFFORT=high TIMEOUT_MIN=45 TIMEOUT_SEC="" REMOVE=false TICKET=""
-SPEC="" TASK="" SANDBOX=true SANDBOX_FLAGS=() RESUME=false
+SPEC="" TASK="" SANDBOX=true SANDBOX_FLAGS=() RESUME=false HOLDOUT=true
 
 die() { printf 'delegate: %s\n' "$*" >&2; exit 1; }
 
@@ -90,10 +96,11 @@ while [[ $# -gt 0 ]]; do
     --spec) SPEC="$2"; shift 2 ;;
     --task) TASK="$2"; shift 2 ;;
     --no-sandbox) SANDBOX=false; shift ;;
+    --no-holdout) HOLDOUT=false; shift ;;
     --allow-domain|--allow-write) SANDBOX_FLAGS+=("$1" "$2"); shift 2 ;;
     --resume) RESUME=true; shift ;;
     --remove) REMOVE=true; shift ;;
-    -h|--help) sed -n '2,48p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d'; exit 0 ;;
     *) TICKET="$1"; shift ;;
   esac
 done
@@ -255,6 +262,10 @@ if [[ -n "$TASK" ]]; then
 fi
 
 TIMEOUT_SEC="${TIMEOUT_SEC:-$((TIMEOUT_MIN * 60))}"
+# A spec that exists before the run (a resumed run, a queued task) gets its scenarios before any code.
+if [[ "$HOLDOUT" == true && -z "$TASK" && -f "$SPEC_DIR/SPEC.md" ]]; then
+  "${HOLDOUT_CLI[@]}" write --spec "$SPEC_DIR/SPEC.md" --cwd "$WORKTREE" >&2 || true
+fi
 EXIT=0
 START="$(date +%s)"
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0="$RUN_HOOKS"
@@ -289,10 +300,20 @@ SECONDS_TAKEN=$(( $(date +%s) - START ))
 AUDIT_OUT="$("${AUDIT[@]}" --cwd "$WORKTREE" --base "$BASE_SHA" 2>&1)" && AUDIT_OK=true || AUDIT_OK=false
 VERIFY_OUT="$("${VERIFY_CLI[@]}" --cwd "$WORKTREE" 2>&1)" && VERIFY_OK=true || VERIFY_OK=false
 COMMITS="$(git -C "$WORKTREE" rev-list --count "$BASE_SHA..HEAD")"
+if [[ "$HOLDOUT" == false ]]; then
+  HOLDOUT_OUT='{"skipped":true,"reason":"--no-holdout"}'
+elif [[ -n "$TASK" ]]; then
+  HOLDOUT_OUT='{"skipped":true,"reason":"task run: the lead judges the merged branch"}'
+else
+  JUDGE_OUT="$("${HOLDOUT_CLI[@]}" judge --base "$BASE_SHA" --cwd "$WORKTREE" 2>&1)" || true
+  HOLDOUT_OUT="$("${HOLDOUT_CLI[@]}" score --cwd "$WORKTREE" 2>/dev/null)" || HOLDOUT_OUT='{}'
+  # Not judged: carry the judge's own reason (no scenarios, no claude CLI, a failure) instead.
+  grep -q '"passed"' <<<"$HOLDOUT_OUT" || HOLDOUT_OUT="$JUDGE_OUT"
+fi
 
 node -e '
 const fs = require("fs");
-const [, branch, worktree, specDir, exit, seconds, commits, auditOk, audit, verifyOk, verify, task] = process.argv;
+const [, branch, worktree, specDir, exit, seconds, commits, auditOk, audit, verifyOk, verify, task, holdout] = process.argv;
 // Claude ends its stream with one "result" event carrying cost and turns; other tools report neither.
 const stream = specDir + "/run.jsonl";
 const result = fs.existsSync(stream)
@@ -306,5 +327,6 @@ console.log(JSON.stringify({
   audit: { ok: auditOk === "true", output: audit },
   verify: { ok: verifyOk === "true", output: verify.slice(0, 800) },
   questions: fs.existsSync(specDir + "/questions.md"),
+  holdout: (() => { try { return JSON.parse(holdout); } catch (error) { return { skipped: true, reason: holdout.trim().slice(0, 300) }; } })(),
 }, null, 2));
-' "$BRANCH" "$WORKTREE" "$SPEC_DIR" "$EXIT" "$SECONDS_TAKEN" "$COMMITS" "$AUDIT_OK" "$AUDIT_OUT" "$VERIFY_OK" "$VERIFY_OUT" "$TASK"
+' "$BRANCH" "$WORKTREE" "$SPEC_DIR" "$EXIT" "$SECONDS_TAKEN" "$COMMITS" "$AUDIT_OK" "$AUDIT_OUT" "$VERIFY_OK" "$VERIFY_OUT" "$TASK" "$HOLDOUT_OUT"
