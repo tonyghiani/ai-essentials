@@ -24,7 +24,7 @@ import { TEMPLATE_HEADINGS } from '../work/pr_body.mjs';
 import { findAttribution, findBranchPrefix } from './attribution.mjs';
 import { checkRecursiveDelete } from './rm.mjs';
 
-const MESSAGE_FILE_FLAG = /(?:^|\s)(?:-F|--file|--body-file)(?:=|\s+)(?:"([^"]+)"|'([^']+)'|(\S+))/g;
+const MESSAGE_FILE_FLAG = /(?:^|\s)(?:-F|--file|--body-file|--input)(?:=|\s+)(?:"([^"]+)"|'([^']+)'|(\S+))/g;
 /** A message file bigger than this is not a commit message; skip it rather than hang on it. */
 const MAX_MESSAGE_FILE_BYTES = 1_000_000;
 /** `bash -c "bash -c '...'"` deeper than this is refused rather than unwrapped. */
@@ -41,6 +41,8 @@ const PUSH_OPTIONS_WITH_VALUE = new Set(['-o', '--push-option', '--repo', '--rec
 const IDENTITY_KEY = /^(user|author|committer)\.(name|email)$/i;
 const ALIAS_KEY = /^alias\./i;
 const GH_PR_CREATE = new Set(['create', 'new']);
+/** An approving review posted through the API: the event is APPROVE, inline or in an --input file. */
+const GH_REVIEW_APPROVE = /\bgh\s+api\b[^|;&\n]*pulls\/[^\s/]+\/reviews[\s\S]*\bAPPROVE\b/i;
 const GH_API_MERGE_OR_READY = /mergePullRequest|enablePullRequestAutoMerge|markPullRequestReadyForReview|pulls\/[^\s/]+\/merge\b/i;
 
 /** Commands whose arguments become public text. */
@@ -411,7 +413,11 @@ function checkLine(command, cwd, depth) {
   }
 
   if (PUBLISHING_PATTERNS.some((pattern) => pattern.test(command))) {
-    const hits = findAttribution(withReferencedFiles(command, cwd));
+    const text = withReferencedFiles(command, cwd);
+    if (/\bgh\s+pr\s+review\b[^|;&\n]*(?:--approve\b|\s-a\b)/.test(command) || GH_REVIEW_APPROVE.test(text)) {
+      return deny('no-approve', 'Approving a pull request is the user\'s decision. Post the review as a comment and leave the approval to them.');
+    }
+    const hits = findAttribution(text);
     if (hits.length > 0) {
       const found = hits.map((hit) => `${hit.id} ("${hit.excerpt}")`).join(', ');
       return deny(

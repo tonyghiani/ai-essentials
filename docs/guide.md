@@ -342,7 +342,7 @@ Every skill works in any of the three tools. Say the name or what you want.
 | Push the branch and open a draft | `open-draft-pr` | Audits first. Only for a branch the agent created |
 | Watch a draft PR's CI | `ci-babysit` | One bounded round; see below |
 | Resolve merge conflicts | `resolve-merge-conflicts` | Merges the base in (never rebases), resolves by intent, verifies, pushes normally |
-| Review someone's PR | `review-pr <url>` | Copy-pasteable conventional comments in your voice; you post them |
+| Review someone's PR | `review-pr <url>` | Checks the PR out like `git co-pr`, runs it locally when the change needs a manual check, posts inline comments and one readiness comment as you (failure screenshots and recordings attached), never approves |
 | Decide whether to accept review feedback | `review-pr-comments` | Triages comment links, then implements the accepted ones, pushes, replies and resolves their threads |
 | A heavy multi-angle review of a branch | `review-team` | Two reviewers in parallel (adversarial, conventions), then a `skeptic` that drops Critical findings it can disprove; keep it for large or risky diffs |
 | Prove a change in the running app | `verify-app` | Reuses an instance already running; before and after table against a baseline checkout |
@@ -417,8 +417,12 @@ failures and tells you when to stop the loop. It runs with your own `gh` login, 
 
 ### Someone's PR needs a review
 
-`/review-pr https://github.com/org/repo/pull/123`. You get comments with line references and
-suggestions in your voice. Post the ones you agree with. For comments on your own PR,
+`/review-pr https://github.com/org/repo/pull/123`. The skill reviews the diff, then decides on its own
+whether the change needs a local run (an API or server change, or something a user would see or click)
+and starts the PR in a worktree if so. It posts the inline comments as one review, then a general
+comment with the readiness verdict, and attaches screenshots or a recording only when a check failed.
+Everything goes out under your name, as a comment review. Approving stays yours: the guard blocks
+approving through `gh pr review` and an APPROVE event through the API. For comments on your own PR,
 `/review-pr-comments <comment links>` triages accept or push back, then implements the accepted
 comments, verifies, commits and pushes, replies in your voice and resolves those threads. Push back
 threads stay open for the reviewer. No second prompt needed.

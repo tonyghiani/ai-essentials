@@ -68,6 +68,8 @@
       "Bash(gh pr create --draft *)",
       "Bash(gh run view *)",
       "Bash(gh api user *)",
+      "Bash(gh api repos/*/pulls/*/reviews *)",
+      "Bash(gh pr comment *)",
       "Bash(gh auth status *)",
       "Bash(node ~/.ai-essentials/repo/scripts/*)"
     ]
