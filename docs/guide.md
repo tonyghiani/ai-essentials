@@ -27,6 +27,7 @@ Where things live:
 | Per-repo contracts | `contracts/<host>__<owner>__<repo>.json` in this repo, gitignored |
 | Your decision precedents | `policy/decisions.local.md`, gitignored |
 | Specs, diffs, questions, logs | `~/.ai-essentials/state/` (never inside a repo you work on) |
+| Hidden acceptance scenarios | `~/.ai-essentials/holdout/`, which no agent session can read (section 11) |
 | Delegated worktrees | beside the repo they belong to: `~/code/app` gets `~/code/app.worktrees/<slug>` (override with `AI_WORKTREES_DIR`) |
 | Commands for your terminal | `ai-delegate`, `ai-fanout` in `~/.local/bin` (links the installer makes) |
 | Config backups | `~/.ai-essentials/backups/` |
@@ -46,6 +47,7 @@ Skills and agents never refer to this repository. They call these commands by na
 | `ai-pr-body` | Validates the PR body against `pr-description-template` and builds its `## ✅ Proof of done` section from the ledger evidence and the published proof links |
 | `ai-proof` | `dir` prints the folder where the agent saves screenshots, recordings and reports; `attach` writes the PR-body markdown and prints the `gh --attach` flags that upload them (needs gh 2.99.0); `apply <pr>` backfills an open PR (saves its body, rebuilds it with the proof, uploads, checks; `--dry-run` previews); `publish` is the fallback for an older gh and pushes them to the repo's `ai-proof` branch |
 | `ai-audit` | Audits a branch's commits and a PR body for tool credit and identity |
+| `ai-holdout` | `write --spec <SPEC.md>` has hidden acceptance scenarios written from a spec; `judge` checks the branch against them after the agent stops; `score` prints passed and total (section 11) |
 | `ai-delegate`, `ai-fanout` | Parallel and batch runs (section 5) |
 
 If a skill reports a command missing, the setup is not installed: run the installer.
@@ -347,6 +349,7 @@ Every skill works in any of the three tools. Say the name or what you want.
 | Two attempts at a risky task | `best-of-two` | Two `ai-delegate --task` runs and the `judge` agent; twice the cost |
 | Make sure you can defend an agent PR | `/explain-pr` | Short explanation, then a quiz; never marks the PR ready |
 | What the setup costs and what goes unused | `ai-checkup` | Skill usage, always-on tokens per tool, hook errors, stale memory |
+| How the agent's PRs fare once open | `ai-work line` | Run inside the repo; trends against your own earlier PRs (section 11) |
 | Write a PR description only | `pr-description-template` | Text only, never opens the PR |
 | Draft a GitHub issue | `gh-issue-writer` | Text only; never files it |
 | Keep what's useful from a YouTube video | `learn-video` | Needs `yt-dlp`. Notes go to `~/learnings` (`AI_LEARNINGS_DIR` overrides); `memory-distill` picks up their setup candidates |
@@ -447,6 +450,7 @@ see one only when the agent cannot.
 | `rm -r` of anything outside the repo, the repo root, or a path it cannot resolve | Blast radius | Use a literal path inside the repo |
 | `curl ... \| sh` | Unreviewed code | Download, read, then run |
 | Reading `.env`, keys, `.ssh`, `.aws/credentials` | Secrets | Ask the agent to describe where a value lives |
+| Any command or read that touches the holdout folder | The scenarios judge the agent's work | Open them yourself; `ai-holdout` is the only way in |
 
 Things that need your answer rather than a block: `git reset --hard`, `git clean -fd`, `git branch -D`,
 `sudo`, `chmod 777`, `npm publish`, `yarn publish`, `gh release create` prompt in interactive sessions
@@ -488,7 +492,47 @@ description in every session.
 
 It never writes without asking.
 
-## 11. Cost and limits
+## 11. Is it getting better: the production line and holdouts
+
+Two measures tell you whether the setup is improving, rather than whether one PR is good.
+
+**The production line.** From inside a repo:
+
+```bash
+ai-work line                  # agent PRs against your own PRs from before the first agent branch: medians, by week, per PR
+ai-work line --json           # the same as JSON
+ai-work line --bot-comments   # also writes every review-bot comment to bot-comments.jsonl in the state directory
+```
+
+Per agent PR it shows commits pushed after the PR opened, review-bot comments split into accepted (the code under the comment
+changed) and pushed back (you replied, the code stayed), other people's inline comments, days to merge, a follow-up (a later PR
+that reverts it, or fixes something in one of its files, within 25 days) and the holdout score. Read it as a trend over weeks, not
+as a target: a number you aim at gets gamed, and one person's few dozen PRs support trends, not significance. It reads GitHub
+(one call per PR), so it takes a couple of minutes on a large repo and runs only when you ask.
+
+Bot comments that keep getting accepted are something the agent should catch before the PR opens. Run `ai-work line
+--bot-comments`, then `/memory-distill`: it groups the comments into classes and proposes a lint rule, a reviewer checklist line or
+a skill gotcha for each recurring one. `review-pr-comments` records each accepted bot comment as a lesson as you go.
+
+**Holdouts.** Once a spec is final, `tech-lead` runs `ai-holdout write`: a separate Claude process writes a few plain-language
+scenarios from the spec, each tied to requirement ids and, where one exists, a `curl` that proves it. They live in
+`~/.ai-essentials/holdout/`, which no agent session can read: deny rules, the sandbox and the guard all refuse it. After the work,
+`ai-holdout judge` checks the branch against them in another separate process. With an `app` block in the contract it uses this
+checkout's running app or starts one (and stops only what it started); without one it reads the diff and the tests. The result
+reaches you through `ai-delegate`'s summary (`holdout`), the final report and `ai-work line`. It is never fed back to the agent and
+never goes into the PR: a check the agent can iterate against stops measuring anything.
+
+| Situation | What happens |
+|---|---|
+| Interactive `/tech-lead` | Writes after the spec, judges before the draft PR, reports the score after |
+| `ai-delegate` whole run | Writes before the tool starts when the spec already exists, otherwise the run's tech lead writes after its spec; the wrapper judges after the tool exits |
+| `ai-delegate --task` | Not judged; the lead judges the merged branch |
+| No `claude` CLI | Skipped and reported; the delivery goes on |
+| You want to read the scenarios | Open the folder in your editor. Asking the agent to read them gets refused |
+
+Costs: at most 1 USD to write and 3 USD to judge per spec. `--no-holdout` turns both off for an `ai-delegate` run.
+
+## 12. Cost and limits
 
 - Claude delegated runs are capped at 40 turns and 10 USD by default; Codex and Cursor only by the
   wall-clock timeout (45 minutes). Lower them for cheap experiments: `--max-turns 15 --budget-usd 2 --timeout-min 15`.
@@ -501,7 +545,7 @@ It never writes without asking.
   again with `--compare latest`. It runs two trials per task (a regression can show in one run of two)
   and exits non-zero when any task passed fewer trials than in the baseline.
 
-## 12. When something is wrong
+## 13. When something is wrong
 
 | Symptom | Check |
 |---|---|
@@ -522,11 +566,12 @@ Log files, all in `~/.ai-essentials/state/`:
 | `verify-failures.jsonl` | Each failed contract check, with an excerpt |
 | `hook-errors.jsonl` | Hook crashes (hooks never block on their own errors) |
 | `corrections.jsonl` | Your corrections, for `memory-distill` |
+| `bot-comments.jsonl` | Review-bot comments on agent PRs and what became of them, from `ai-work line --bot-comments` |
 | `branches.json` | Branches the agent created, per repo |
 | `specs/<repo>/<branch>/` | `SPEC.md`, `questions.md`, `diff.patch`, `pr-body.md`, run logs |
 | `evals/` | Results of real eval runs |
 
-## 13. Differences between the tools
+## 14. Differences between the tools
 
 | | Claude Code | Codex | Cursor |
 |---|---|---|---|
@@ -542,7 +587,7 @@ Eval record (one trial per task, 30 tasks): Claude 28 of 29 on the first pass ov
 of 29, with the failures passing on rerun or traced to a fixed cause. Treat both as strong, not perfect: skim
 what a run did before you merge anything.
 
-## 14. Rules of thumb
+## 15. Rules of thumb
 
 1. Start every new repo with `verify-contract`. Everything else leans on it.
 2. Delegate work with a checkable outcome. "Fix issue 1234 and keep the suite green" works; "improve the

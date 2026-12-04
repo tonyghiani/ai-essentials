@@ -91,7 +91,7 @@ Paths inside a skill resolve relative to that skill's own directory.
 
 Skills, rules, agents and the global instructions must work wherever they are installed, so they never name this
 repository or point into it. They call commands by name (`ai-work`, `ai-verify`, `ai-decisions`, `ai-pr-body`,
-`ai-proof`, `ai-audit`), refer to other skills and rules by name, and keep anything they need beside themselves (the tech-lead
+`ai-proof`, `ai-audit`, `ai-holdout`), refer to other skills and rules by name, and keep anything they need beside themselves (the tech-lead
 skill carries its own `always-ask.md`). `scripts/guard/scan_repo.mjs`, run by `validate.sh`, fails when a definition
 names the repo or a path in it, or names a project listed in `policy/project-tokens.local.json`.
 
@@ -115,6 +115,8 @@ Hand an agent a ticket and get back a verified draft PR. Design and rationale:
 | App verification | `ai-verify --app-status\|--app-start\|--app-stop` (`scripts/verify/app.mjs`) |
 | Evals of the setup itself | `scripts/evals/`: `run.mjs --self-test` (delivery behaviour), `review_eval.mjs` (reviewers catch planted defects), `trigger_eval.mjs` (skills fire on the right prompts) |
 | Setup health | `ai-checkup` (skill usage, always-on token cost, hook errors, stale memory) |
+| Production line | `ai-work line` (how agent PRs fare once open, against the user's earlier PRs; `--bot-comments` exports review-bot comments for `memory-distill`) |
+| Hidden acceptance scenarios | `scripts/holdout/` (command `ai-holdout`): written from the spec, judged after the agent stops, in a Claude process the agent's deny rules and sandbox keep it out of (`hidden` in `policy/guardrails.json`) |
 | Install, merge into live configs, check | `setup/install.sh --all --config-write --doctor`; also links the `ai-*` commands into `~/.local/bin` |
 | Claude Code plugin for teammates | `.claude-plugin/` (portable skills, the four review agents, hooks, `bin/` commands); `claude plugin validate .` runs in `validate.sh` |
 
